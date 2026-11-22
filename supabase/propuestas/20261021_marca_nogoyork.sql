@@ -11,7 +11,7 @@
 --
 -- Reemplaza NOGOMAP (en cualquier combinación de mayúsculas y minúsculas)
 -- por NOGOYORK. NO toca direcciones web (no reemplaza si viene pegado a un
--- punto o a otras letras, por ejemplo mapnogo.vercel.app).
+-- punto o a otras letras, por ejemplo nogoyork.vercel.app).
 -- =====================================================================
 
 -- 1. Ver qué hay antes de cambiar nada (solo lectura)

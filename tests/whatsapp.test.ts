@@ -19,8 +19,8 @@ test('recuperación: token aleatorio de 48 caracteres hex', () => {
 });
 
 test('recuperación: link, mensaje y destinos', () => {
-  const link = linkDeRecuperacion('https://mapnogo.vercel.app/', 'abc123');
-  assert.equal(link, 'https://mapnogo.vercel.app/reset-password?token=abc123');
+  const link = linkDeRecuperacion('https://nogoyork.vercel.app/', 'abc123');
+  assert.equal(link, 'https://nogoyork.vercel.app/reset-password?token=abc123');
   assert.match(mensajeRecuperacion(link), /válido por 15 minutos/);
   assert.match(urlWhatsAppRecuperacion('343 545-1818', link), /^https:\/\/wa\.me\/5493435451818\?text=/);
   assert.match(urlWhatsAppRecuperacion('', link), /^https:\/\/wa\.me\/\?text=/);
