@@ -1,10 +1,9 @@
 // supabase/functions/_shared/cors.ts
 //
 // CORS de las Edge Functions que llama el sitio: solo los orígenes de la lista
-// pueden leer las respuestas desde un navegador. La lista sale de
-// ORIGENES_PERMITIDOS (separada por comas); si no está, el sitio publicado y
-// el de desarrollo. No frena a un script que llame directo: eso lo hacen la
-// sesión y los permisos de cada función. Sin dependencias.
+// pueden leer las respuestas desde un navegador. Combina ORIGENES_POR_DEFECTO
+// con ORIGENES_PERMITIDOS (separada por comas). No frena a un script que llame
+// directo: eso lo hacen la sesión y los permisos de cada función. Sin dependencias.
 
 export const ORIGENES_POR_DEFECTO = [
   'https://nogoyork.vercel.app',
@@ -17,11 +16,11 @@ export const ORIGENES_POR_DEFECTO = [
 const ORIGEN_LOCAL_RED = /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+)(:\d+)?$/;
 
 export function origenesPermitidos(valor: string | undefined): string[] {
-  const lista = (valor ?? '')
+  const extras = (valor ?? '')
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
-  return lista.length ? lista : ORIGENES_POR_DEFECTO;
+  return [...new Set([...ORIGENES_POR_DEFECTO, ...extras])];
 }
 
 /** Devuelve la respuesta con Access-Control-Allow-Origin solo si el origen del pedido está en la lista. */
@@ -29,7 +28,7 @@ export function conCors(req: Request, res: Response, permitidos: string[]): Resp
   const encabezados = new Headers(res.headers);
   encabezados.delete('Access-Control-Allow-Origin');
   encabezados.append('Vary', 'Origin');
-  const origen = req.headers.get('origin');
+  const origen = req.headers.get('origin')?.trim().replace(/\/+$/, '');
   if (origen && (permitidos.includes(origen) || ORIGEN_LOCAL_RED.test(origen))) {
     encabezados.set('Access-Control-Allow-Origin', origen);
   }

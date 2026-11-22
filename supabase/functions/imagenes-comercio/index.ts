@@ -247,7 +247,9 @@ export async function manejar(req: Request, entorno: Entorno): Promise<Response>
       Object.assign(cambios, { ruta: null, url: null });
     }
     await rest(`fotos_comercio?id=eq.${encodeURIComponent(fotoId)}`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify(cambios) });
-    await rest(`reportes_contenido?foto_id=eq.${encodeURIComponent(fotoId)}&estado=eq.abierto`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ estado: 'resuelto', resuelto_por: uid, resuelto_at: momento }) });
+    await rest(`reportes_contenido?foto_id=eq.${encodeURIComponent(fotoId)}&estado=eq.abierto`, { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ estado: 'resuelto', resuelto_por: uid, resuelto_at: momento }) }).catch((e) =>
+      entorno.log({ evento: 'aviso_cierre_reporte', foto: fotoId, error: String(e) }),
+    );
     entorno.log({ evento: 'foto_revisada', foto: fotoId, estado, admin: uid });
     return responder({ ok: true });
   }
