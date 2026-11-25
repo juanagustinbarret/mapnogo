@@ -47,6 +47,7 @@ import {
   LayoutGrid,
   X,
   Rocket,
+  Stethoscope,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { evaluarEstadoHorario } from '@/lib/scheduleEvaluator';
@@ -141,6 +142,8 @@ export const HomeExplorerPage: React.FC = () => {
   const [soloEstacionesServicio, setSoloEstacionesServicio] = useState(false);
   const [soloPeluquerias, setSoloPeluquerias] = useState(false);
   const [soloLavaderos, setSoloLavaderos] = useState(false);
+  const [soloClinicas, setSoloClinicas] = useState(false);
+  const [soloGuiaUtil, setSoloGuiaUtil] = useState(false);
   const [momentoComida, setMomentoComida] = useState<'desayuno_merienda' | 'almuerzo_cena' | null>(null);
   const [filtroDietario, setFiltroDietario] = useState<'sin_tacc' | 'vegano' | 'vegetariano' | null>(null);
 
@@ -411,6 +414,8 @@ export const HomeExplorerPage: React.FC = () => {
     soloCobroServicios,
     soloAuxilioMecanico,
     soloEstacionesServicio,
+    soloClinicas,
+    soloGuiaUtil,
     momentoComida !== null,
     filtroDietario !== null,
     medioPago !== '',
@@ -425,6 +430,9 @@ export const HomeExplorerPage: React.FC = () => {
     setSoloCobroServicios(false);
     setSoloAuxilioMecanico(false);
     setSoloEstacionesServicio(false);
+    setSoloClinicas(false);
+    setSoloGuiaUtil(false);
+    if (capaMapa === 'guia_util') setCapaMapa('todos');
     setMomentoComida(null);
     setFiltroDietario(null);
     setMedioPago('');
@@ -586,7 +594,25 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esLavadero) return false;
       }
 
-      // 6. Momento Gastronómico
+      // 6. Filtro Clínicas, Hospitales y Salud
+      if (soloClinicas) {
+        const esClinica =
+          rubroNombre.includes('clínic') ||
+          rubroNombre.includes('clinic') ||
+          rubroNombre.includes('hospital') ||
+          rubroNombre.includes('sanatorio') ||
+          rubroNombre.includes('consultorio') ||
+          rubroNombre.includes('salud') ||
+          rubroNombre.includes('médic') ||
+          rubroNombre.includes('medic') ||
+          servicios.some((s: string) => s.includes('clínic') || s.includes('clinic') || s.includes('consultorio') || s.includes('médic')) ||
+          desc.includes('clínica') ||
+          desc.includes('hospital') ||
+          desc.includes('sanatorio');
+        if (!esClinica) return false;
+      }
+
+      // 7. Momento Gastronómico
       if (momentoComida === 'desayuno_merienda') {
         const esDesayuno =
           rubroNombre.includes('panader') ||
@@ -605,7 +631,7 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esComida) return false;
       }
 
-      // 7. Filtro Dietario
+      // 8. Filtro Dietario
       if (filtroDietario === 'sin_tacc') {
         const tieneSinTacc =
           servicios.some((s: string) => s.includes('tacc') || s.includes('celiaco')) || desc.includes('tacc') || desc.includes('celíaco');
@@ -637,7 +663,7 @@ export const HomeExplorerPage: React.FC = () => {
   const searchLower = search.trim().toLowerCase();
 
   const oficiosFiltradosMapa =
-    capaMapa === 'todos' || capaMapa === 'oficios'
+    !soloGuiaUtil && !soloClinicas && (capaMapa === 'todos' || capaMapa === 'oficios')
       ? oficiosMapa.filter((o) => {
           if (
             searchLower &&
@@ -656,8 +682,19 @@ export const HomeExplorerPage: React.FC = () => {
       : [];
 
   const guiaUtilFiltradaMapa =
-    capaMapa === 'todos' || capaMapa === 'guia_util'
+    capaMapa === 'todos' || capaMapa === 'guia_util' || soloGuiaUtil || soloClinicas
       ? guiaUtilMapa.filter((g) => {
+          if (soloClinicas) {
+            const cat = g.categoria.toLowerCase();
+            if (
+              !cat.includes('clínic') &&
+              !cat.includes('clinic') &&
+              !cat.includes('hospital') &&
+              !cat.includes('salud')
+            ) {
+              return false;
+            }
+          }
           if (
             searchLower &&
             !g.nombre.toLowerCase().includes(searchLower) &&
@@ -678,14 +715,15 @@ export const HomeExplorerPage: React.FC = () => {
   const comerciosSoloLocales = filteredComercios.filter((c) => !c.es_emprendimiento);
   const emprendimientosFiltrados = filteredComercios.filter((c) => Boolean(c.es_emprendimiento));
 
-  const comerciosParaMapa =
-    capaMapa === 'todos'
-      ? filteredComercios
-      : capaMapa === 'comercios'
-      ? comerciosSoloLocales
-      : capaMapa === 'emprendimientos'
-      ? emprendimientosFiltrados
-      : [];
+  const comerciosParaMapa = soloGuiaUtil
+    ? []
+    : capaMapa === 'todos'
+    ? filteredComercios
+    : capaMapa === 'comercios'
+    ? comerciosSoloLocales
+    : capaMapa === 'emprendimientos'
+    ? emprendimientosFiltrados
+    : [];
 
   const guiaUtilConPinCount = guiaUtilMapa.filter((g) => typeof g.latitud === 'number' && typeof g.longitud === 'number').length;
 
@@ -998,23 +1036,64 @@ export const HomeExplorerPage: React.FC = () => {
             {/* DESPLEGABLE 1: SERVICIOS RÁPIDOS */}
             {panelAbierto === 'servicios' && (
               <div className="p-3.5 bg-gray-50 dark:bg-gray-900/80 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3 animate-in fade-in duration-150">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                     Filtrar por servicio u opción
                   </span>
-                  {cantidadServiciosActivos > 0 && (
+                  <div className="flex items-center gap-3">
                     <button
                       type="button"
-                      onClick={limpiarServiciosRapidos}
-                      className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline inline-flex items-center gap-1"
+                      onClick={() => {
+                        setGuiaUtilSeleccionada(null);
+                        setModalGuiaUtilOpen(true);
+                      }}
+                      className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
                     >
-                      <X className="w-3 h-3" /> Limpiar ({cantidadServiciosActivos})
+                      Ver listado Guía Útil →
                     </button>
-                  )}
+                    {cantidadServiciosActivos > 0 && (
+                      <button
+                        type="button"
+                        onClick={limpiarServiciosRapidos}
+                        className="text-[11px] font-bold text-red-600 dark:text-red-400 hover:underline inline-flex items-center gap-1"
+                      >
+                        <X className="w-3 h-3" /> Limpiar ({cantidadServiciosActivos})
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                {/* Turnos y Servicios Rápidos */}
+                {/* Turnos, Salud y Servicios Rápidos */}
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSoloClinicas(!soloClinicas)}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                      soloClinicas
+                        ? 'bg-cyan-600 text-white shadow-sm ring-2 ring-cyan-400'
+                        : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <Stethoscope className="w-3.5 h-3.5" /> Clínicas & Hospitales
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const proximo = !soloGuiaUtil;
+                      setSoloGuiaUtil(proximo);
+                      if (proximo) setCapaMapa('guia_util');
+                      else if (capaMapa === 'guia_util') setCapaMapa('todos');
+                    }}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                      soloGuiaUtil
+                        ? 'bg-sky-600 text-white shadow-sm ring-2 ring-sky-400'
+                        : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-100'
+                    }`}
+                  >
+                    <Info className="w-3.5 h-3.5" /> Guía Útil
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setSoloPeluquerias(!soloPeluquerias)}
@@ -1282,6 +1361,7 @@ export const HomeExplorerPage: React.FC = () => {
               const nuevaCapa = chip.id as 'todos' | 'comercios' | 'emprendimientos' | 'oficios' | 'guia_util';
               setCapaMapa(nuevaCapa);
               setSoloEmprendimientos(nuevaCapa === 'emprendimientos');
+              if (nuevaCapa !== 'guia_util') setSoloGuiaUtil(false);
             }}
             className={`px-3 py-1 rounded-full text-xs font-bold transition ${
               capaMapa === chip.id
@@ -1338,7 +1418,9 @@ export const HomeExplorerPage: React.FC = () => {
             <div className="text-center py-12 text-gray-500 space-y-2">
               <Store className="w-10 h-10 mx-auto opacity-40" />
               <p className="text-sm font-semibold">
-                {soloEmprendimientos
+                {soloGuiaUtil
+                  ? 'Mostrando puntos de Guía Útil en el mapa'
+                  : soloEmprendimientos
                   ? 'No se encontraron emprendimientos con esos filtros'
                   : soloAbiertos
                   ? 'No hay negocios abiertos en este momento'
@@ -1358,6 +1440,18 @@ export const HomeExplorerPage: React.FC = () => {
                   ? `No se sumaron comercios con esos filtros en los últimos ${DIAS_NUEVO} días`
                   : 'No se encontraron negocios con esos filtros'}
               </p>
+              {soloGuiaUtil && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGuiaUtilSeleccionada(null);
+                    setModalGuiaUtilOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition"
+                >
+                  <Info className="w-3.5 h-3.5" /> Abrir listado completo de Guía Útil
+                </button>
+              )}
             </div>
           ) : (
             filteredComercios.map((comercio) => (
