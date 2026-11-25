@@ -10,7 +10,9 @@ import { SmartSearch } from '@/components/SmartSearch';
 import { COLUMNAS_LISTADO_COMERCIO } from '@/lib/columnasPublicas';
 import { pedirComerciosConOfertas, pedirPuntajes } from '@/lib/datosFiltros';
 
-const InteractiveMap = lazy(() => import('@/components/InteractiveMap').then((m) => ({ default: m.InteractiveMap })));
+const InteractiveMap = lazy(() =>
+  import('@/components/InteractiveMap').then((m) => ({ default: m.InteractiveMap }))
+);
 import { formatearPuntaje } from '@/lib/puntaje';
 import type { PuntajePropio } from '@/lib/puntajePropio';
 import {
@@ -66,7 +68,14 @@ import { FiltroDeliveryBotonPrincipal, FiltroDeliveryBotonConsulta } from '@/com
 import { posicionDeComercio, useGeocodificarComercios } from '@/lib/ubicacionComercios';
 import { hoyArgentina } from '@/lib/fechasArgentina';
 import { buildWhatsAppUrl, normalizeWhatsAppNumber } from '@/lib/whatsapp';
-import { filtrarComerciosMapa, esNuevo, DIAS_NUEVO, PUNTAJE_MINIMO, RESENAS_MINIMAS, type FiltrosMapa } from '@/lib/filtrosAvanzados';
+import {
+  filtrarComerciosMapa,
+  esNuevo,
+  DIAS_NUEVO,
+  PUNTAJE_MINIMO,
+  RESENAS_MINIMAS,
+  type FiltrosMapa,
+} from '@/lib/filtrosAvanzados';
 
 type ComercioListado = Comercio & {
   es_emprendimiento?: boolean | null;
@@ -98,11 +107,18 @@ function formatearDistanciaTexto(distanciaKm: number | null): string {
 
 async function obtenerUbicacionGeocodificada(lat: number, lng: number): Promise<string> {
   try {
-    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14`);
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14`
+    );
     if (!res.ok) throw new Error('Error en geocodificación');
     const data = await res.json();
 
-    const ciudad = data.address?.city || data.address?.town || data.address?.village || data.address?.municipality || 'Nogoyá';
+    const ciudad =
+      data.address?.city ||
+      data.address?.town ||
+      data.address?.village ||
+      data.address?.municipality ||
+      'Nogoyá';
 
     return ciudad;
   } catch {
@@ -118,9 +134,9 @@ export const HomeExplorerPage: React.FC = () => {
   const [comercios, setComercios] = useState<ComercioListado[]>([]);
   const [oficiosMapa, setOficiosMapa] = useState<Oficio[]>([]);
   const [guiaUtilMapa, setGuiaUtilMapa] = useState<GuiaUtilItem[]>([]);
-  const [capaMapa, setCapaMapa] = useState<'todos' | 'comercios' | 'emprendimientos' | 'oficios' | 'guia_util'>(
-    emprendimientosParam ? 'emprendimientos' : 'todos'
-  );
+  const [capaMapa, setCapaMapa] = useState<
+    'todos' | 'comercios' | 'emprendimientos' | 'oficios' | 'guia_util'
+  >(emprendimientosParam ? 'emprendimientos' : 'todos');
 
   const [loadingComercios, setLoadingComercios] = useState(true);
   const [rubros, setRubros] = useState<Rubro[]>([]);
@@ -149,8 +165,12 @@ export const HomeExplorerPage: React.FC = () => {
   const [soloClinicas, setSoloClinicas] = useState(false);
   const [soloGuiaUtil, setSoloGuiaUtil] = useState(false);
   const [filtroGuiaRapido, setFiltroGuiaRapido] = useState<FiltroGuiaRapido>('todos');
-  const [momentoComida, setMomentoComida] = useState<'desayuno_merienda' | 'almuerzo_cena' | null>(null);
-  const [filtroDietario, setFiltroDietario] = useState<'sin_tacc' | 'vegano' | 'vegetariano' | null>(null);
+  const [momentoComida, setMomentoComida] = useState<'desayuno_merienda' | 'almuerzo_cena' | null>(
+    null
+  );
+  const [filtroDietario, setFiltroDietario] = useState<'sin_tacc' | 'vegano' | 'vegetariano' | null>(
+    null
+  );
 
   // PANELES DESPLEGABLES DE FILTROS
   const [panelAbierto, setPanelAbierto] = useState<'servicios' | 'rubros' | null>(null);
@@ -256,14 +276,20 @@ export const HomeExplorerPage: React.FC = () => {
           void setCachedData('oficios_mapa_global', oficiosData);
         }
 
-        const { data: rubrosData } = await supabase.from('rubros').select('*').eq('estado', true).order('orden');
+        const { data: rubrosData } = await supabase
+          .from('rubros')
+          .select('*')
+          .eq('estado', true)
+          .order('orden');
         const pedirComercios = (columnas: string) =>
           supabase
             .from('comercios')
             .select(`${columnas}, rubro:rubros(*)` as '*')
             .eq('aprobado', true)
             .eq('habilitado_admin', true);
-        let { data: comerciosData, error: errorComercios } = await pedirComercios(COLUMNAS_LISTADO_COMERCIO);
+        let { data: comerciosData, error: errorComercios } = await pedirComercios(
+          COLUMNAS_LISTADO_COMERCIO
+        );
         if (errorComercios) ({ data: comerciosData } = await pedirComercios('*'));
 
         const { data: horariosData } = await supabase.from('horarios_atencion').select('*');
@@ -287,7 +313,8 @@ export const HomeExplorerPage: React.FC = () => {
         const { data: deliveryData, error: errorDelivery } = await supabase
           .from('horarios_delivery')
           .select('comercio_id, dia_semana, hora_inicio, hora_fin');
-        if (errorDelivery) console.warn('[delivery] No se pudieron leer los horarios de delivery:', errorDelivery.message);
+        if (errorDelivery)
+          console.warn('[delivery] No se pudieron leer los horarios de delivery:', errorDelivery.message);
 
         const mapaDelivery: Record<string, RangoDelivery[]> = {};
         if (deliveryData) {
@@ -393,7 +420,9 @@ export const HomeExplorerPage: React.FC = () => {
         setLoadingLoc(false);
         switch (error.code) {
           case error.PERMISSION_DENIED:
-            alert('Permiso denegado. Si usás iPhone, andá a Ajustes > Privacidad > Localización y asegurate de dar permiso a Safari/navegador.');
+            alert(
+              'Permiso denegado. Si usás iPhone, andá a Ajustes > Privacidad > Localización y asegurate de dar permiso a Safari/navegador.'
+            );
             break;
           case error.POSITION_UNAVAILABLE:
             alert('Ubicación no disponible en este momento.');
@@ -410,7 +439,7 @@ export const HomeExplorerPage: React.FC = () => {
         enableHighAccuracy: true,
         timeout: 20000,
         maximumAge: 10000,
-      },
+      }
     );
   };
 
@@ -429,13 +458,13 @@ export const HomeExplorerPage: React.FC = () => {
     if (siguiente !== 'todos') {
       setCapaMapa('guia_util');
       setSoloEmprendimientos(false);
-    } else if (!soloGuiaUtil && capaMapa === 'guia_util') {
+    } else if (!soloGuiaUtil && !soloEstacionesServicio && capaMapa === 'guia_util') {
       setCapaMapa('todos');
     }
   };
 
   const rubrosEnUso = rubros.filter(
-    (r) => r.id === selectedRubro || comercios.some((c) => c.rubro_id === r.id),
+    (r) => r.id === selectedRubro || comercios.some((c) => c.rubro_id === r.id)
   );
 
   const rubroSeleccionadoObj = rubrosEnUso.find((r) => r.id === selectedRubro) ?? null;
@@ -533,7 +562,12 @@ export const HomeExplorerPage: React.FC = () => {
         ? calcularDistanciaKm(userLocation.lat, userLocation.lng, posicion.lat, posicion.lng)
         : null;
     const estadoAtencion = evaluarEstadoHorario(horarios[c.id] || [], ahora);
-    const estadoDelivery = estadoDeliveryDelComercio(c, delivery[c.id], horarios[c.id], momentoDelivery?.instante ?? ahora);
+    const estadoDelivery = estadoDeliveryDelComercio(
+      c,
+      delivery[c.id],
+      horarios[c.id],
+      momentoDelivery?.instante ?? ahora
+    );
     return {
       ...c,
       distancia,
@@ -545,9 +579,15 @@ export const HomeExplorerPage: React.FC = () => {
     };
   });
 
-  const mostrarInsigniaNuevo = comercios.filter((c) => esNuevo(c.created_at, ahora)).length <= comercios.length / 2;
+  const mostrarInsigniaNuevo =
+    comercios.filter((c) => esNuevo(c.created_at, ahora)).length <= comercios.length / 2;
 
-  const filteredComercios = filtrarComerciosMapa(comerciosProcesados, filtrosActuales, farmaciasTurnoIds, ahora)
+  const filteredComercios = filtrarComerciosMapa(
+    comerciosProcesados,
+    filtrosActuales,
+    farmaciasTurnoIds,
+    ahora
+  )
     .filter((c) => {
       if (soloEmprendimientos && !c.es_emprendimiento) {
         return false;
@@ -566,7 +606,13 @@ export const HomeExplorerPage: React.FC = () => {
 
       if (soloCobroServicios) {
         const tieneCobro =
-          servicios.some((s: string) => s.includes('rapipago') || s.includes('pago facil') || s.includes('cobro') || s.includes('bapro')) ||
+          servicios.some(
+            (s: string) =>
+              s.includes('rapipago') ||
+              s.includes('pago facil') ||
+              s.includes('cobro') ||
+              s.includes('bapro')
+          ) ||
           desc.includes('rapipago') ||
           desc.includes('pago fácil') ||
           desc.includes('cobro de servicios');
@@ -575,7 +621,13 @@ export const HomeExplorerPage: React.FC = () => {
 
       if (soloAuxilioMecanico) {
         const esAuxilio =
-          servicios.some((s: string) => s.includes('grúa') || s.includes('auxilio') || s.includes('gomería') || s.includes('taller')) ||
+          servicios.some(
+            (s: string) =>
+              s.includes('grúa') ||
+              s.includes('auxilio') ||
+              s.includes('gomería') ||
+              s.includes('taller')
+          ) ||
           rubroNombre.includes('gomería') ||
           rubroNombre.includes('taller') ||
           desc.includes('auxilio') ||
@@ -588,7 +640,14 @@ export const HomeExplorerPage: React.FC = () => {
           rubroNombre.includes('estación') ||
           rubroNombre.includes('estacion') ||
           rubroNombre.includes('combustible') ||
-          servicios.some((s: string) => s.includes('nafta') || s.includes('combustible') || s.includes('estacion') || s.includes('estación') || s.includes('gasoil')) ||
+          servicios.some(
+            (s: string) =>
+              s.includes('nafta') ||
+              s.includes('combustible') ||
+              s.includes('estacion') ||
+              s.includes('estación') ||
+              s.includes('gasoil')
+          ) ||
           desc.includes('estación de servicio') ||
           desc.includes('combustible') ||
           desc.includes('nafta') ||
@@ -609,7 +668,13 @@ export const HomeExplorerPage: React.FC = () => {
           rubroNombre.includes('barber') ||
           rubroNombre.includes('estética') ||
           rubroNombre.includes('estetica') ||
-          servicios.some((s: string) => s.includes('corte') || s.includes('barba') || s.includes('peluquer') || s.includes('barber')) ||
+          servicios.some(
+            (s: string) =>
+              s.includes('corte') ||
+              s.includes('barba') ||
+              s.includes('peluquer') ||
+              s.includes('barber')
+          ) ||
           desc.includes('peluquer') ||
           desc.includes('barber');
         if (!esPelu) return false;
@@ -618,7 +683,12 @@ export const HomeExplorerPage: React.FC = () => {
       if (soloLavaderos) {
         const esLavadero =
           rubroNombre.includes('lavadero') ||
-          servicios.some((s: string) => s.includes('lavado de auto') || s.includes('lavado completo') || s.includes('detailing')) ||
+          servicios.some(
+            (s: string) =>
+              s.includes('lavado de auto') ||
+              s.includes('lavado completo') ||
+              s.includes('detailing')
+          ) ||
           desc.includes('lavadero');
         if (!esLavadero) return false;
       }
@@ -633,7 +703,13 @@ export const HomeExplorerPage: React.FC = () => {
           rubroNombre.includes('salud') ||
           rubroNombre.includes('médic') ||
           rubroNombre.includes('medic') ||
-          servicios.some((s: string) => s.includes('clínic') || s.includes('clinic') || s.includes('consultorio') || s.includes('médic')) ||
+          servicios.some(
+            (s: string) =>
+              s.includes('clínic') ||
+              s.includes('clinic') ||
+              s.includes('consultorio') ||
+              s.includes('médic')
+          ) ||
           desc.includes('clínica') ||
           desc.includes('hospital') ||
           desc.includes('sanatorio');
@@ -660,15 +736,23 @@ export const HomeExplorerPage: React.FC = () => {
 
       if (filtroDietario === 'sin_tacc') {
         const tieneSinTacc =
-          servicios.some((s: string) => s.includes('tacc') || s.includes('celiaco')) || desc.includes('tacc') || desc.includes('celíaco');
+          servicios.some((s: string) => s.includes('tacc') || s.includes('celiaco')) ||
+          desc.includes('tacc') ||
+          desc.includes('celíaco');
         if (!tieneSinTacc) return false;
       }
       if (filtroDietario === 'vegano') {
-        const tieneVegano = servicios.some((s: string) => s.includes('vegan')) || desc.includes('vegano') || desc.includes('vegana');
+        const tieneVegano =
+          servicios.some((s: string) => s.includes('vegan')) ||
+          desc.includes('vegano') ||
+          desc.includes('vegana');
         if (!tieneVegano) return false;
       }
       if (filtroDietario === 'vegetariano') {
-        const tieneVeg = servicios.some((s: string) => s.includes('vegetari')) || desc.includes('vegetariano') || desc.includes('vegetariana');
+        const tieneVeg =
+          servicios.some((s: string) => s.includes('vegetari')) ||
+          desc.includes('vegetariano') ||
+          desc.includes('vegetariana');
         if (!tieneVeg) return false;
       }
 
@@ -690,6 +774,7 @@ export const HomeExplorerPage: React.FC = () => {
   const oficiosFiltradosMapa =
     !soloGuiaUtil &&
     !soloClinicas &&
+    !soloEstacionesServicio &&
     filtroGuiaRapido === 'todos' &&
     (capaMapa === 'todos' || capaMapa === 'oficios')
       ? oficiosMapa.filter((o) => {
@@ -701,7 +786,13 @@ export const HomeExplorerPage: React.FC = () => {
           ) {
             return false;
           }
-          if (filtrarPorRadio && radioKm !== null && userLocation && o.latitud != null && o.longitud != null) {
+          if (
+            filtrarPorRadio &&
+            radioKm !== null &&
+            userLocation &&
+            o.latitud != null &&
+            o.longitud != null
+          ) {
             const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, o.latitud, o.longitud);
             if (d > radioKm) return false;
           }
@@ -714,13 +805,36 @@ export const HomeExplorerPage: React.FC = () => {
     capaMapa === 'guia_util' ||
     soloGuiaUtil ||
     soloClinicas ||
+    soloEstacionesServicio ||
     filtroGuiaRapido !== 'todos'
       ? guiaUtilMapa.filter((g) => {
           const cat = (g.categoria || '').toLowerCase();
           const nom = (g.nombre || '').toLowerCase();
+          const descGuia = ((g as { descripcion?: string | null }).descripcion || '').toLowerCase();
+
+          if (soloEstacionesServicio) {
+            const esEstacionGuia =
+              cat.includes('estación') ||
+              cat.includes('estacion') ||
+              cat.includes('combustible') ||
+              nom.includes('ypf') ||
+              nom.includes('shell') ||
+              nom.includes('axion') ||
+              nom.includes('puma') ||
+              descGuia.includes('estación de servicio') ||
+              descGuia.includes('combustible') ||
+              descGuia.includes('nafta') ||
+              descGuia.includes('gasoil');
+            if (!esEstacionGuia) return false;
+          }
 
           if (filtroGuiaRapido === 'policia') {
-            if (!cat.includes('polic') && !nom.includes('polic') && !nom.includes('comisar') && !nom.includes('jefatura')) {
+            if (
+              !cat.includes('polic') &&
+              !nom.includes('polic') &&
+              !nom.includes('comisar') &&
+              !nom.includes('jefatura')
+            ) {
               return false;
             }
           }
@@ -757,7 +871,13 @@ export const HomeExplorerPage: React.FC = () => {
           ) {
             return false;
           }
-          if (filtrarPorRadio && radioKm !== null && userLocation && g.latitud != null && g.longitud != null) {
+          if (
+            filtrarPorRadio &&
+            radioKm !== null &&
+            userLocation &&
+            g.latitud != null &&
+            g.longitud != null
+          ) {
             const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, g.latitud, g.longitud);
             if (d > radioKm) return false;
           }
@@ -784,7 +904,12 @@ export const HomeExplorerPage: React.FC = () => {
     ? emprendimientosFiltrados
     : [];
 
-  const guiaUtilConPinCount = guiaUtilMapa.filter((g) => typeof g.latitud === 'number' && typeof g.longitud === 'number').length;
+  const tieneFiltroGuiaActivo =
+    soloGuiaUtil || soloClinicas || soloEstacionesServicio || filtroGuiaRapido !== 'todos';
+
+  const guiaUtilConPinCount = (tieneFiltroGuiaActivo ? guiaUtilFiltradaMapa : guiaUtilMapa).filter(
+    (g) => typeof g.latitud === 'number' && typeof g.longitud === 'number'
+  ).length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 animate-in fade-in duration-300">
@@ -812,7 +937,8 @@ export const HomeExplorerPage: React.FC = () => {
               </div>
               <h2 className="text-lg sm:text-xl font-black mt-0.5">{farmaciaDeTurno.nombre}</h2>
               <p className="text-xs text-rose-100 flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-rose-200" /> {farmaciaDeTurno.direccion || 'Nogoyá, Entre Ríos'}
+                <MapPin className="w-3.5 h-3.5 text-rose-200" />{' '}
+                {farmaciaDeTurno.direccion || 'Nogoyá, Entre Ríos'}
               </p>
             </div>
           </div>
@@ -844,7 +970,9 @@ export const HomeExplorerPage: React.FC = () => {
         <div className="space-y-2">
           <div>
             <h5 className="text-lg sm:text-xl font-black leading-snug">
-              {soloEmprendimientos ? 'Emprendedores en Nogoyá' : 'Tu ciudad conectada: comercios, emprendimientos y servicios.'}
+              {soloEmprendimientos
+                ? 'Emprendedores en Nogoyá'
+                : 'Tu ciudad conectada: comercios, emprendimientos y servicios.'}
             </h5>
           </div>
 
@@ -853,7 +981,8 @@ export const HomeExplorerPage: React.FC = () => {
           </div>
 
           <p className="text-xs text-brand-100 flex items-center gap-1">
-            <LocateFixed className="w-3.5 h-3.5" /> Ubicación: <strong className="text-white">{userAddress}</strong>
+            <LocateFixed className="w-3.5 h-3.5" /> Ubicación:{' '}
+            <strong className="text-white">{userAddress}</strong>
           </p>
         </div>
 
@@ -885,7 +1014,13 @@ export const HomeExplorerPage: React.FC = () => {
             className="px-3 py-2.5 bg-white text-brand-700 hover:bg-brand-50 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition text-center leading-tight min-h-[44px]"
           >
             <Navigation className="w-4 h-4 shrink-0" />
-            <span>{loadingLoc ? 'Obteniendo...' : userLocation ? 'Centrar Ubicación' : 'Usar Mi Ubicación'}</span>
+            <span>
+              {loadingLoc
+                ? 'Obteniendo...'
+                : userLocation
+                ? 'Centrar Ubicación'
+                : 'Usar Mi Ubicación'}
+            </span>
           </button>
         </div>
       </div>
@@ -945,14 +1080,20 @@ export const HomeExplorerPage: React.FC = () => {
         </div>
 
         {!userLocation && (radioKm !== null || ordenamiento === 'cercania') && (
-          <p className="px-4 text-[11px] text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-1" role="status">
+          <p
+            className="px-4 text-[11px] text-gray-500 dark:text-gray-400 flex flex-wrap items-center gap-1"
+            role="status"
+          >
             <LocateFixed className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             {loadingLoc ? (
               'Buscando tu ubicación para medir las distancias...'
             ) : (
               <>
                 Para filtrar y ordenar por cercanía necesitamos tu ubicación.
-                <button onClick={solicitarUbicacion} className="font-bold text-brand-600 hover:underline">
+                <button
+                  onClick={solicitarUbicacion}
+                  className="font-bold text-brand-600 hover:underline"
+                >
                   Activarla
                 </button>
               </>
@@ -1025,7 +1166,11 @@ export const HomeExplorerPage: React.FC = () => {
                     {cantidadServiciosActivos}
                   </span>
                 )}
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${panelAbierto === 'servicios' ? 'rotate-180' : ''}`} />
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    panelAbierto === 'servicios' ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
 
               <button
@@ -1039,8 +1184,14 @@ export const HomeExplorerPage: React.FC = () => {
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
-                <span>{rubroSeleccionadoObj ? `Rubro: ${rubroSeleccionadoObj.nombre}` : 'Rubros'}</span>
-                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${panelAbierto === 'rubros' ? 'rotate-180' : ''}`} />
+                <span>
+                  {rubroSeleccionadoObj ? `Rubro: ${rubroSeleccionadoObj.nombre}` : 'Rubros'}
+                </span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${
+                    panelAbierto === 'rubros' ? 'rotate-180' : ''
+                  }`}
+                />
               </button>
 
               {/* FILTRO EMPRENDEDORES */}
@@ -1183,7 +1334,12 @@ export const HomeExplorerPage: React.FC = () => {
                       const proximo = !soloGuiaUtil;
                       setSoloGuiaUtil(proximo);
                       if (proximo) setCapaMapa('guia_util');
-                      else if (capaMapa === 'guia_util' && filtroGuiaRapido === 'todos') setCapaMapa('todos');
+                      else if (
+                        capaMapa === 'guia_util' &&
+                        filtroGuiaRapido === 'todos' &&
+                        !soloEstacionesServicio
+                      )
+                        setCapaMapa('todos');
                     }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloGuiaUtil
@@ -1257,11 +1413,17 @@ export const HomeExplorerPage: React.FC = () => {
 
                 {/* Gastronomía & Dietas */}
                 <div className="space-y-1 pt-2 border-t border-gray-200/70 dark:border-gray-700/70">
-                  <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block">Gastronomía & Dietas:</span>
+                  <span className="text-[11px] font-bold text-gray-500 dark:text-gray-400 block">
+                    Gastronomía & Dietas:
+                  </span>
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => setMomentoComida(momentoComida === 'desayuno_merienda' ? null : 'desayuno_merienda')}
+                      onClick={() =>
+                        setMomentoComida(
+                          momentoComida === 'desayuno_merienda' ? null : 'desayuno_merienda'
+                        )
+                      }
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         momentoComida === 'desayuno_merienda'
                           ? 'bg-amber-500 text-white shadow-sm ring-2 ring-amber-300'
@@ -1273,7 +1435,9 @@ export const HomeExplorerPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => setMomentoComida(momentoComida === 'almuerzo_cena' ? null : 'almuerzo_cena')}
+                      onClick={() =>
+                        setMomentoComida(momentoComida === 'almuerzo_cena' ? null : 'almuerzo_cena')
+                      }
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         momentoComida === 'almuerzo_cena'
                           ? 'bg-orange-600 text-white shadow-sm ring-2 ring-orange-400'
@@ -1285,7 +1449,9 @@ export const HomeExplorerPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => setFiltroDietario(filtroDietario === 'sin_tacc' ? null : 'sin_tacc')}
+                      onClick={() =>
+                        setFiltroDietario(filtroDietario === 'sin_tacc' ? null : 'sin_tacc')
+                      }
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         filtroDietario === 'sin_tacc'
                           ? 'bg-teal-600 text-white shadow-sm ring-2 ring-teal-300'
@@ -1297,7 +1463,9 @@ export const HomeExplorerPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() => setFiltroDietario(filtroDietario === 'vegano' ? null : 'vegano')}
+                      onClick={() =>
+                        setFiltroDietario(filtroDietario === 'vegano' ? null : 'vegano')
+                      }
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         filtroDietario === 'vegano'
                           ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300'
@@ -1347,7 +1515,8 @@ export const HomeExplorerPage: React.FC = () => {
                       activo: soloMejorPuntaje,
                       alTocar: activarPuntaje,
                       Icono: Star,
-                      texto: cargandoExtra === 'puntaje' ? 'Calculando…' : `${PUNTAJE_MINIMO}★ o más`,
+                      texto:
+                        cargandoExtra === 'puntaje' ? 'Calculando…' : `${PUNTAJE_MINIMO}★ o más`,
                       clase: 'bg-yellow-500 ring-yellow-300',
                       titulo: `Puntaje de ${PUNTAJE_MINIMO} estrellas o más, con al menos ${RESENAS_MINIMAS} reseñas`,
                     },
@@ -1378,7 +1547,10 @@ export const HomeExplorerPage: React.FC = () => {
                 </div>
 
                 {errorExtra && (
-                  <p role="alert" className="text-[11px] font-semibold text-red-600 dark:text-red-400">
+                  <p
+                    role="alert"
+                    className="text-[11px] font-semibold text-red-600 dark:text-red-400"
+                  >
                     {errorExtra}
                   </p>
                 )}
@@ -1433,7 +1605,10 @@ export const HomeExplorerPage: React.FC = () => {
                           : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200 dark:border-gray-700 hover:bg-gray-100'
                       }`}
                     >
-                      <InsigniaRubro rubro={r} className={selectedRubro === r.id ? 'ring-2 ring-white/70' : ''} />
+                      <InsigniaRubro
+                        rubro={r}
+                        className={selectedRubro === r.id ? 'ring-2 ring-white/70' : ''}
+                      />
                       {r.nombre}
                     </button>
                   ))}
@@ -1449,16 +1624,37 @@ export const HomeExplorerPage: React.FC = () => {
         <span className="text-xs font-bold text-gray-500 dark:text-gray-400">Ver en el mapa:</span>
         {[
           { id: 'todos', label: 'Todo', color: 'bg-brand-600 text-white' },
-          { id: 'comercios', label: `Comercios (${comerciosSoloLocales.length})`, color: 'bg-emerald-600 text-white' },
-          { id: 'emprendimientos', label: `Emprendedores (${emprendimientosFiltrados.length})`, color: 'bg-purple-600 text-white' },
-          { id: 'oficios', label: `Oficios (${oficiosMapa.length})`, color: 'bg-amber-600 text-white' },
-          { id: 'guia_util', label: `Guía Útil (${guiaUtilConPinCount})`, color: 'bg-sky-600 text-white' },
+          {
+            id: 'comercios',
+            label: `Comercios (${comerciosSoloLocales.length})`,
+            color: 'bg-emerald-600 text-white',
+          },
+          {
+            id: 'emprendimientos',
+            label: `Emprendedores (${emprendimientosFiltrados.length})`,
+            color: 'bg-purple-600 text-white',
+          },
+          {
+            id: 'oficios',
+            label: `Oficios (${oficiosMapa.length})`,
+            color: 'bg-amber-600 text-white',
+          },
+          {
+            id: 'guia_util',
+            label: `Guía Útil (${guiaUtilConPinCount})`,
+            color: 'bg-sky-600 text-white',
+          },
         ].map((chip) => (
           <button
             key={chip.id}
             type="button"
             onClick={() => {
-              const nuevaCapa = chip.id as 'todos' | 'comercios' | 'emprendimientos' | 'oficios' | 'guia_util';
+              const nuevaCapa = chip.id as
+                | 'todos'
+                | 'comercios'
+                | 'emprendimientos'
+                | 'oficios'
+                | 'guia_util';
               setCapaMapa(nuevaCapa);
               setSoloEmprendimientos(nuevaCapa === 'emprendimientos');
               if (nuevaCapa !== 'guia_util') {
@@ -1479,7 +1675,14 @@ export const HomeExplorerPage: React.FC = () => {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:h-[600px]">
         <div className="lg:col-span-2 h-[350px] lg:h-full rounded-2xl overflow-hidden border dark:border-gray-700">
-          <Suspense fallback={<div className="w-full h-full bg-gray-100 dark:bg-gray-800 animate-pulse" aria-hidden="true" />}>
+          <Suspense
+            fallback={
+              <div
+                className="w-full h-full bg-gray-100 dark:bg-gray-800 animate-pulse"
+                aria-hidden="true"
+              />
+            }
+          >
             <InteractiveMap
               comercios={comerciosParaMapa}
               oficios={oficiosFiltradosMapa}
@@ -1501,7 +1704,10 @@ export const HomeExplorerPage: React.FC = () => {
           {loadingComercios ? (
             <div className="space-y-3">
               {[1, 2, 3, 4].map((n) => (
-                <div key={n} className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3 animate-pulse">
+                <div
+                  key={n}
+                  className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3 animate-pulse"
+                >
                   <div className="flex justify-between items-start">
                     <div className="space-y-2 w-2/3">
                       <div className="h-4 bg-gray-200 dark:bg-gray-700 rounded w-full"></div>
@@ -1536,7 +1742,10 @@ export const HomeExplorerPage: React.FC = () => {
                   : soloNocturno
                   ? 'No hay comercios con atención nocturna (20hs+) cargados'
                   : soloDelivery && momentoDelivery
-                  ? `Ningún comercio tiene delivery ${textoMomentoElegido(momentoDelivery, hoyArgentina())}`
+                  ? `Ningún comercio tiene delivery ${textoMomentoElegido(
+                      momentoDelivery,
+                      hoyArgentina()
+                    )}`
                   : soloDelivery
                   ? 'No hay comercios con delivery disponible (o lo pausaron por ahora)'
                   : soloFarmaciasTurno
@@ -1585,15 +1794,23 @@ export const HomeExplorerPage: React.FC = () => {
                         </span>
                       )}
                       {comercio.puntajeNogoyork?.puntaje != null && (
-                        <span className="text-amber-600 dark:text-amber-400" title={`${comercio.puntajeNogoyork.total} reseñas`}>
-                          ★ {formatearPuntaje(comercio.puntajeNogoyork.puntaje)} ({comercio.puntajeNogoyork.total})
+                        <span
+                          className="text-amber-600 dark:text-amber-400"
+                          title={`${comercio.puntajeNogoyork.total} reseñas`}
+                        >
+                          ★ {formatearPuntaje(comercio.puntajeNogoyork.puntaje)} (
+                          {comercio.puntajeNogoyork.total})
                         </span>
                       )}
                       {comercio.tieneOfertas && (
-                        <span className="px-1.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">Oferta</span>
+                        <span className="px-1.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                          Oferta
+                        </span>
                       )}
                       {mostrarInsigniaNuevo && esNuevo(comercio.created_at, ahora) && (
-                        <span className="px-1.5 rounded bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200">Nuevo</span>
+                        <span className="px-1.5 rounded bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200">
+                          Nuevo
+                        </span>
                       )}
                     </span>
                   </div>
@@ -1620,7 +1837,8 @@ export const HomeExplorerPage: React.FC = () => {
                             : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
                         }`}
                       >
-                        <Bike className="w-3 h-3" aria-hidden="true" /> {textoEstadoDelivery(comercio.estadoDelivery)}
+                        <Bike className="w-3 h-3" aria-hidden="true" />{' '}
+                        {textoEstadoDelivery(comercio.estadoDelivery)}
                       </span>
                     )}
                     {comercio.distancia !== null && (
@@ -1631,13 +1849,18 @@ export const HomeExplorerPage: React.FC = () => {
                   </div>
                 </div>
 
-                <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2">{comercio.descripcion_corta}</p>
+                <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
+                  {comercio.descripcion_corta}
+                </p>
 
                 <div className="flex items-center justify-between text-xs text-gray-500 pt-1 border-t dark:border-gray-700">
                   <span className="flex items-center gap-1 truncate">
                     <MapPin className="w-3.5 h-3.5 text-brand-600 shrink-0" /> {comercio.direccion}
                   </span>
-                  <Link to={`/comercio/${comercio.slug}`} className="text-brand-600 font-bold hover:underline shrink-0">
+                  <Link
+                    to={`/comercio/${comercio.slug}`}
+                    className="text-brand-600 font-bold hover:underline shrink-0"
+                  >
                     Ver Ficha →
                   </Link>
                 </div>
