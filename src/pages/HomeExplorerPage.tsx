@@ -52,6 +52,7 @@ import {
   Stethoscope,
   Shield,
   Flame,
+  Phone,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { esHorario24Hs, evaluarEstadoHorario } from '@/lib/scheduleEvaluator';
@@ -182,7 +183,6 @@ function guiaItemEstaAbiertoAhora(g: GuiaUtilItem, ahora: Date): boolean {
     return estado.estado === 'abierto' || estado.estado === 'cierra_pronto';
   }
 
-  // Si es de urgencia / guardia permanente (policía, bomberos, hospital) está abierto 24hs
   if (g.urgencia) return true;
 
   const combinado = `${g.nombre ?? ''} ${g.categoria ?? ''} ${extra.horario_texto ?? ''} ${extra.descripcion ?? ''}`;
@@ -911,114 +911,116 @@ export const HomeExplorerPage: React.FC = () => {
     (!hayFiltroGuiaEspecifico && !hayFiltroSoloComercio && capaMapa === 'todos');
 
   const oficiosFiltradosMapa = permitirOficiosEnMapa
-    ? oficiosMapa.filter((o) => {
-        if (solo24Hs && !oficioEs24Hs(o)) return false;
-        if (soloAbiertos && !oficioEstaAbiertoAhora(o)) return false;
-        if (soloNocturno && !oficioEsNocturno(o)) return false;
+    ? oficiosMapa
+        .map((o) => {
+          const distancia =
+            userLocation && typeof o.latitud === 'number' && typeof o.longitud === 'number'
+              ? calcularDistanciaKm(userLocation.lat, userLocation.lng, o.latitud, o.longitud)
+              : null;
+          return { ...o, distancia };
+        })
+        .filter((o) => {
+          if (solo24Hs && !oficioEs24Hs(o)) return false;
+          if (soloAbiertos && !oficioEstaAbiertoAhora(o)) return false;
+          if (soloNocturno && !oficioEsNocturno(o)) return false;
 
-        if (
-          searchLower &&
-          !o.nombre.toLowerCase().includes(searchLower) &&
-          !o.oficio_rubro.toLowerCase().includes(searchLower) &&
-          !(o.zona_cobertura || '').toLowerCase().includes(searchLower)
-        ) {
-          return false;
-        }
-        if (
-          filtrarPorRadio &&
-          radioKm !== null &&
-          userLocation &&
-          o.latitud != null &&
-          o.longitud != null
-        ) {
-          const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, o.latitud, o.longitud);
-          if (d > radioKm) return false;
-        }
-        return true;
-      })
+          if (
+            searchLower &&
+            !o.nombre.toLowerCase().includes(searchLower) &&
+            !o.oficio_rubro.toLowerCase().includes(searchLower) &&
+            !(o.zona_cobertura || '').toLowerCase().includes(searchLower)
+          ) {
+            return false;
+          }
+          if (filtrarPorRadio && radioKm !== null) {
+            if (o.distancia === null || o.distancia > radioKm) return false;
+          }
+          return true;
+        })
     : [];
 
   const guiaUtilFiltradaMapa = permitirGuiaUtilEnMapa
-    ? guiaUtilMapa.filter((g) => {
-        if (solo24Hs && !guiaItemEs24Hs(g)) return false;
-        if (soloAbiertos && !guiaItemEstaAbiertoAhora(g, ahora)) return false;
-        if (soloNocturno && !guiaItemEsNocturno(g)) return false;
+    ? guiaUtilMapa
+        .map((g) => {
+          const distancia =
+            userLocation && typeof g.latitud === 'number' && typeof g.longitud === 'number'
+              ? calcularDistanciaKm(userLocation.lat, userLocation.lng, g.latitud, g.longitud)
+              : null;
+          return { ...g, distancia };
+        })
+        .filter((g) => {
+          if (solo24Hs && !guiaItemEs24Hs(g)) return false;
+          if (soloAbiertos && !guiaItemEstaAbiertoAhora(g, ahora)) return false;
+          if (soloNocturno && !guiaItemEsNocturno(g)) return false;
 
-        const cat = (g.categoria || '').toLowerCase();
-        const nom = (g.nombre || '').toLowerCase();
-        const descGuia = ((g as { descripcion?: string | null }).descripcion || '').toLowerCase();
+          const cat = (g.categoria || '').toLowerCase();
+          const nom = (g.nombre || '').toLowerCase();
+          const descGuia = ((g as { descripcion?: string | null }).descripcion || '').toLowerCase();
 
-        if (soloEstacionesServicio) {
-          const esEstacionGuia =
-            cat.includes('estación') ||
-            cat.includes('estacion') ||
-            cat.includes('combustible') ||
-            nom.includes('ypf') ||
-            nom.includes('shell') ||
-            nom.includes('axion') ||
-            nom.includes('puma') ||
-            descGuia.includes('estación de servicio') ||
-            descGuia.includes('combustible') ||
-            descGuia.includes('nafta') ||
-            descGuia.includes('gasoil');
-          if (!esEstacionGuia) return false;
-        }
+          if (soloEstacionesServicio) {
+            const esEstacionGuia =
+              cat.includes('estación') ||
+              cat.includes('estacion') ||
+              cat.includes('combustible') ||
+              nom.includes('ypf') ||
+              nom.includes('shell') ||
+              nom.includes('axion') ||
+              nom.includes('puma') ||
+              descGuia.includes('estación de servicio') ||
+              descGuia.includes('combustible') ||
+              descGuia.includes('nafta') ||
+              descGuia.includes('gasoil');
+            if (!esEstacionGuia) return false;
+          }
 
-        if (filtroGuiaRapido === 'policia') {
+          if (filtroGuiaRapido === 'policia') {
+            if (
+              !cat.includes('polic') &&
+              !nom.includes('polic') &&
+              !nom.includes('comisar') &&
+              !nom.includes('jefatura')
+            ) {
+              return false;
+            }
+          }
+
+          if (filtroGuiaRapido === 'bomberos') {
+            if (!cat.includes('bombero') && !nom.includes('bombero')) {
+              return false;
+            }
+          }
+
+          if (soloClinicas || filtroGuiaRapido === 'salud') {
+            if (
+              !cat.includes('clínic') &&
+              !cat.includes('clinic') &&
+              !cat.includes('hospital') &&
+              !cat.includes('sanatorio') &&
+              !cat.includes('consultorio') &&
+              !cat.includes('salud') &&
+              !nom.includes('hospital') &&
+              !nom.includes('sanatorio') &&
+              !nom.includes('clínica') &&
+              !nom.includes('clinica') &&
+              !nom.includes('caps')
+            ) {
+              return false;
+            }
+          }
+
           if (
-            !cat.includes('polic') &&
-            !nom.includes('polic') &&
-            !nom.includes('comisar') &&
-            !nom.includes('jefatura')
+            searchLower &&
+            !g.nombre.toLowerCase().includes(searchLower) &&
+            !g.categoria.toLowerCase().includes(searchLower) &&
+            !g.direccion.toLowerCase().includes(searchLower)
           ) {
             return false;
           }
-        }
-
-        if (filtroGuiaRapido === 'bomberos') {
-          if (!cat.includes('bombero') && !nom.includes('bombero')) {
-            return false;
+          if (filtrarPorRadio && radioKm !== null) {
+            if (g.distancia === null || g.distancia > radioKm) return false;
           }
-        }
-
-        if (soloClinicas || filtroGuiaRapido === 'salud') {
-          if (
-            !cat.includes('clínic') &&
-            !cat.includes('clinic') &&
-            !cat.includes('hospital') &&
-            !cat.includes('sanatorio') &&
-            !cat.includes('consultorio') &&
-            !cat.includes('salud') &&
-            !nom.includes('hospital') &&
-            !nom.includes('sanatorio') &&
-            !nom.includes('clínica') &&
-            !nom.includes('clinica') &&
-            !nom.includes('caps')
-          ) {
-            return false;
-          }
-        }
-
-        if (
-          searchLower &&
-          !g.nombre.toLowerCase().includes(searchLower) &&
-          !g.categoria.toLowerCase().includes(searchLower) &&
-          !g.direccion.toLowerCase().includes(searchLower)
-        ) {
-          return false;
-        }
-        if (
-          filtrarPorRadio &&
-          radioKm !== null &&
-          userLocation &&
-          g.latitud != null &&
-          g.longitud != null
-        ) {
-          const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, g.latitud, g.longitud);
-          if (d > radioKm) return false;
-        }
-        return true;
-      })
+          return true;
+        })
     : [];
 
   const totalEmprendimientosActivos = comercios.filter((c) => Boolean(c.es_emprendimiento)).length;
@@ -1047,6 +1049,62 @@ export const HomeExplorerPage: React.FC = () => {
   const oficiosConPinCount = oficiosFiltradosMapa.filter(
     (o) => typeof o.latitud === 'number' && typeof o.longitud === 'number'
   ).length;
+
+  type ItemListadoUnificado =
+    | {
+        tipo: 'comercio';
+        id: string;
+        nombre: string;
+        distancia: number | null;
+        data: (typeof comerciosParaMapa)[number];
+      }
+    | {
+        tipo: 'oficio';
+        id: string;
+        nombre: string;
+        distancia: number | null;
+        data: (typeof oficiosFiltradosMapa)[number];
+      }
+    | {
+        tipo: 'guia';
+        id: string;
+        nombre: string;
+        distancia: number | null;
+        data: (typeof guiaUtilFiltradaMapa)[number];
+      };
+
+  const itemsParaListado: ItemListadoUnificado[] = [
+    ...comerciosParaMapa.map((c) => ({
+      tipo: 'comercio' as const,
+      id: `comercio-${c.id}`,
+      nombre: c.nombre,
+      distancia: c.distancia,
+      data: c,
+    })),
+    ...oficiosFiltradosMapa.map((o) => ({
+      tipo: 'oficio' as const,
+      id: `oficio-${o.id}`,
+      nombre: o.nombre,
+      distancia: o.distancia,
+      data: o,
+    })),
+    ...guiaUtilFiltradaMapa.map((g) => ({
+      tipo: 'guia' as const,
+      id: `guia-${g.id}`,
+      nombre: g.nombre,
+      distancia: g.distancia,
+      data: g,
+    })),
+  ].sort((a, b) => {
+    if (ordenamiento === 'cercania') {
+      if (a.distancia !== null && b.distancia !== null) {
+        return a.distancia - b.distancia;
+      }
+      if (a.distancia !== null) return -1;
+      if (b.distancia !== null) return 1;
+    }
+    return a.nombre.localeCompare(b.nombre);
+  });
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 animate-in fade-in duration-300">
@@ -1205,7 +1263,7 @@ export const HomeExplorerPage: React.FC = () => {
           </div>
 
           <select
-            aria-label="Ordenar comercios"
+            aria-label="Ordenar resultados"
             value={ordenamiento}
             onChange={(e) => {
               const valor = e.target.value as 'cercania' | 'nombre';
@@ -1943,26 +2001,18 @@ export const HomeExplorerPage: React.FC = () => {
                 </div>
               ))}
             </div>
-          ) : filteredComercios.length === 0 ? (
+          ) : itemsParaListado.length === 0 ? (
             <div className="text-center py-12 text-gray-500 space-y-2">
               <Store className="w-10 h-10 mx-auto opacity-40" />
               <p className="text-sm font-semibold">
-                {filtroGuiaRapido === 'policia'
-                  ? 'Mostrando Policía y Comisarías en el mapa'
-                  : filtroGuiaRapido === 'bomberos'
-                  ? 'Mostrando Bomberos Voluntarios en el mapa'
-                  : filtroGuiaRapido === 'salud'
-                  ? 'Mostrando Hospitales y Clínicas en el mapa'
-                  : soloGuiaUtil
-                  ? 'Mostrando puntos de Guía Útil en el mapa'
-                  : soloEmprendimientos
+                {soloEmprendimientos
                   ? 'No se encontraron emprendimientos con esos filtros'
                   : solo24Hs
-                  ? 'No hay comercios de 24 hs cargados con esos filtros (mirá los puntos de 24 hs en el mapa)'
+                  ? 'No se encontraron resultados de 24 hs con esos filtros'
                   : soloAbiertos
-                  ? 'No hay comercios abiertos en este momento (mirá los puntos abiertos en el mapa)'
+                  ? 'No hay lugares abiertos en este momento con esos filtros'
                   : soloNocturno
-                  ? 'No hay comercios con atención nocturna (20hs+) cargados'
+                  ? 'No hay lugares con atención nocturna (20hs+) cargados'
                   : soloDelivery && momentoDelivery
                   ? `Ningún comercio tiene delivery ${textoMomentoElegido(
                       momentoDelivery,
@@ -1978,7 +2028,7 @@ export const HomeExplorerPage: React.FC = () => {
                   ? `Ningún comercio con esos filtros tiene ${PUNTAJE_MINIMO}★ o más (con al menos ${RESENAS_MINIMAS} reseñas)`
                   : soloNuevos
                   ? `No se sumaron comercios con esos filtros en los últimos ${DIAS_NUEVO} días`
-                  : 'No se encontraron negocios con esos filtros'}
+                  : 'No se encontraron resultados con esos filtros'}
               </p>
               {(soloGuiaUtil || filtroGuiaRapido !== 'todos') && (
                 <button
@@ -1994,100 +2044,253 @@ export const HomeExplorerPage: React.FC = () => {
               )}
             </div>
           ) : (
-            filteredComercios.map((comercio) => (
-              <div
-                key={comercio.id}
-                className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm hover:border-brand-500 transition space-y-2"
-              >
-                <div className="flex justify-between items-start gap-2">
-                  <div>
-                    <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
-                      <span>{comercio.nombre}</span>
-                      <span title="Verificado" className="inline-flex items-center">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-                      </span>
-                    </h3>
-                    <span className="text-[11px] font-bold text-brand-600 inline-flex items-center gap-1.5 flex-wrap mt-0.5">
-                      <InsigniaRubro rubro={comercio.rubro} />
-                      {comercio.rubro?.nombre || 'General'}
-                      {comercio.es_emprendimiento && (
-                        <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-200 inline-flex items-center gap-1 font-extrabold">
-                          <Rocket className="w-2.5 h-2.5" /> Emprendimiento
-                        </span>
-                      )}
-                      {comercio.puntajeNogoyork?.puntaje != null && (
-                        <span
-                          className="text-amber-600 dark:text-amber-400"
-                          title={`${comercio.puntajeNogoyork.total} reseñas`}
-                        >
-                          ★ {formatearPuntaje(comercio.puntajeNogoyork.puntaje)} (
-                          {comercio.puntajeNogoyork.total})
-                        </span>
-                      )}
-                      {comercio.tieneOfertas && (
-                        <span className="px-1.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
-                          Oferta
-                        </span>
-                      )}
-                      {mostrarInsigniaNuevo && esNuevo(comercio.created_at, ahora) && (
-                        <span className="px-1.5 rounded bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200">
-                          Nuevo
-                        </span>
-                      )}
-                    </span>
-                  </div>
+            itemsParaListado.map((item) => {
+              if (item.tipo === 'oficio') {
+                const oficio = item.data;
+                const waOficio = normalizeWhatsAppNumber(oficio.whatsapp ?? '');
+                const es24 = oficioEs24Hs(oficio);
 
-                  <div className="flex flex-col items-end gap-1">
-                    <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        comercio.estadoAtencion.estado === 'abierto'
-                          ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300'
-                          : comercio.estadoAtencion.estado === 'cierra_pronto'
-                          ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                          : 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300'
-                      }`}
-                    >
-                      {comercio.estadoAtencion.mensaje}
-                    </span>
-                    {textoEstadoDelivery(comercio.estadoDelivery) && (
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-amber-200/80 dark:border-amber-900/60 shadow-sm hover:border-amber-500 transition space-y-2"
+                  >
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                          <span>{oficio.nombre}</span>
+                        </h3>
+                        <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 inline-flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-200 inline-flex items-center gap-1 font-extrabold">
+                            <Hammer className="w-2.5 h-2.5" /> Oficio
+                          </span>
+                          <span>{oficio.oficio_rubro}</span>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        {es24 && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300">
+                            Urgencias 24 hs
+                          </span>
+                        )}
+                        {oficio.distancia !== null && (
+                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 font-mono bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded-md">
+                            {formatearDistanciaTexto(oficio.distancia)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {oficio.descripcion_corta && (
+                      <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
+                        {oficio.descripcion_corta}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-gray-500 pt-1 border-t dark:border-gray-700 gap-2">
+                      <span className="flex items-center gap-1 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        {oficio.zona_cobertura || 'Nogoyá'}
+                      </span>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {waOficio.isValid && (
+                          <a
+                            href={buildWhatsAppUrl(waOficio.normalized, '')}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-emerald-600 dark:text-emerald-400 font-bold hover:underline inline-flex items-center gap-1"
+                          >
+                            <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                          </a>
+                        )}
+                        <Link
+                          to="/oficios"
+                          className="text-amber-600 dark:text-amber-400 font-bold hover:underline"
+                        >
+                          Ver Oficios →
+                        </Link>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              if (item.tipo === 'guia') {
+                const guia = item.data;
+                const extra = guia as GuiaUtilItem & {
+                  horario_texto?: string | null;
+                  descripcion?: string | null;
+                };
+                const es24 = guiaItemEs24Hs(guia);
+
+                return (
+                  <div
+                    key={item.id}
+                    className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-sky-200/80 dark:border-sky-900/60 shadow-sm hover:border-sky-500 transition space-y-2"
+                  >
+                    <div className="flex justify-between items-start gap-2">
+                      <div>
+                        <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                          <span>{guia.nombre}</span>
+                        </h3>
+                        <span className="text-[11px] font-bold text-sky-700 dark:text-sky-300 inline-flex items-center gap-1.5 flex-wrap mt-0.5">
+                          <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-200 inline-flex items-center gap-1 font-extrabold">
+                            <Info className="w-2.5 h-2.5" /> Guía Útil
+                          </span>
+                          <span>{guia.categoria}</span>
+                        </span>
+                      </div>
+
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        {(es24 || guia.urgencia) && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-100 text-teal-800 dark:bg-teal-950/50 dark:text-teal-300">
+                            {es24 ? '24 hs' : 'Guardia / Urgencia'}
+                          </span>
+                        )}
+                        {guia.distancia !== null && (
+                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 font-mono bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded-md">
+                            {formatearDistanciaTexto(guia.distancia)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    {(extra.descripcion || extra.horario_texto) && (
+                      <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
+                        {extra.descripcion || extra.horario_texto}
+                      </p>
+                    )}
+
+                    <div className="flex items-center justify-between text-xs text-gray-500 pt-1 border-t dark:border-gray-700 gap-2">
+                      <span className="flex items-center gap-1 truncate">
+                        <MapPin className="w-3.5 h-3.5 text-sky-600 shrink-0" />
+                        {guia.direccion || 'Nogoyá'}
+                      </span>
+
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        {guia.telefono && (
+                          <a
+                            href={`tel:${guia.telefono.replace(/\s+/g, '')}`}
+                            className="text-gray-600 dark:text-gray-300 font-bold hover:underline inline-flex items-center gap-1"
+                          >
+                            <Phone className="w-3 h-3" /> {guia.telefono}
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGuiaUtilSeleccionada(guia);
+                            setModalGuiaUtilOpen(true);
+                          }}
+                          className="text-sky-600 dark:text-sky-400 font-bold hover:underline"
+                        >
+                          Ver Ficha →
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
+              const comercio = item.data;
+
+              return (
+                <div
+                  key={item.id}
+                  className="bg-white dark:bg-gray-800 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-sm hover:border-brand-500 transition space-y-2"
+                >
+                  <div className="flex justify-between items-start gap-2">
+                    <div>
+                      <h3 className="font-bold text-gray-900 dark:text-white flex items-center gap-1.5 flex-wrap">
+                        <span>{comercio.nombre}</span>
+                        <span title="Verificado" className="inline-flex items-center">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+                        </span>
+                      </h3>
+                      <span className="text-[11px] font-bold text-brand-600 inline-flex items-center gap-1.5 flex-wrap mt-0.5">
+                        <InsigniaRubro rubro={comercio.rubro} />
+                        {comercio.rubro?.nombre || 'General'}
+                        {comercio.es_emprendimiento && (
+                          <span className="px-1.5 py-0.5 rounded bg-purple-100 text-purple-800 dark:bg-purple-950/70 dark:text-purple-200 inline-flex items-center gap-1 font-extrabold">
+                            <Rocket className="w-2.5 h-2.5" /> Emprendimiento
+                          </span>
+                        )}
+                        {comercio.puntajeNogoyork?.puntaje != null && (
+                          <span
+                            className="text-amber-600 dark:text-amber-400"
+                            title={`${comercio.puntajeNogoyork.total} reseñas`}
+                          >
+                            ★ {formatearPuntaje(comercio.puntajeNogoyork.puntaje)} (
+                            {comercio.puntajeNogoyork.total})
+                          </span>
+                        )}
+                        {comercio.tieneOfertas && (
+                          <span className="px-1.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">
+                            Oferta
+                          </span>
+                        )}
+                        {mostrarInsigniaNuevo && esNuevo(comercio.created_at, ahora) && (
+                          <span className="px-1.5 rounded bg-violet-100 text-violet-800 dark:bg-violet-900/50 dark:text-violet-200">
+                            Nuevo
+                          </span>
+                        )}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
-                          comercio.estadoDelivery.estado === 'activo'
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          comercio.estadoAtencion.estado === 'abierto'
                             ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300'
-                            : comercio.estadoDelivery.estado === 'pausado'
+                            : comercio.estadoAtencion.estado === 'cierra_pronto'
                             ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
-                            : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+                            : 'bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-300'
                         }`}
                       >
-                        <Bike className="w-3 h-3" aria-hidden="true" />{' '}
-                        {textoEstadoDelivery(comercio.estadoDelivery)}
+                        {comercio.estadoAtencion.mensaje}
                       </span>
-                    )}
-                    {comercio.distancia !== null && (
-                      <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 font-mono bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded-md">
-                        {formatearDistanciaTexto(comercio.distancia)}
-                      </span>
-                    )}
+                      {textoEstadoDelivery(comercio.estadoDelivery) && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold inline-flex items-center gap-1 ${
+                            comercio.estadoDelivery.estado === 'activo'
+                              ? 'bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-300'
+                              : comercio.estadoDelivery.estado === 'pausado'
+                              ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300'
+                              : 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300'
+                          }`}
+                        >
+                          <Bike className="w-3 h-3" aria-hidden="true" />{' '}
+                          {textoEstadoDelivery(comercio.estadoDelivery)}
+                        </span>
+                      )}
+                      {comercio.distancia !== null && (
+                        <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 font-mono bg-emerald-50 dark:bg-emerald-950/30 px-1.5 py-0.5 rounded-md">
+                          {formatearDistanciaTexto(comercio.distancia)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
+                    {comercio.descripcion_corta}
+                  </p>
+
+                  <div className="flex items-center justify-between text-xs text-gray-500 pt-1 border-t dark:border-gray-700">
+                    <span className="flex items-center gap-1 truncate">
+                      <MapPin className="w-3.5 h-3.5 text-brand-600 shrink-0" /> {comercio.direccion}
+                    </span>
+                    <Link
+                      to={`/comercio/${comercio.slug}`}
+                      className="text-brand-600 font-bold hover:underline shrink-0"
+                    >
+                      Ver Ficha →
+                    </Link>
                   </div>
                 </div>
-
-                <p className="text-xs text-gray-600 dark:text-gray-300 line-clamp-2">
-                  {comercio.descripcion_corta}
-                </p>
-
-                <div className="flex items-center justify-between text-xs text-gray-500 pt-1 border-t dark:border-gray-700">
-                  <span className="flex items-center gap-1 truncate">
-                    <MapPin className="w-3.5 h-3.5 text-brand-600 shrink-0" /> {comercio.direccion}
-                  </span>
-                  <Link
-                    to={`/comercio/${comercio.slug}`}
-                    className="text-brand-600 font-bold hover:underline shrink-0"
-                  >
-                    Ver Ficha →
-                  </Link>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
       </div>
