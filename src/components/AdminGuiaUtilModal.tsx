@@ -59,6 +59,8 @@ const toSlug = (texto: string) =>
 
 export const CATEGORIAS_GUIA_UTIL = [
   'Emergencias',
+  'Policía',
+  'Bomberos',
   'Hospitales y Sanatorios',
   'Clínicas y Consultorios',
   'Salud',
@@ -355,8 +357,11 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
   };
 
   const getBadgeColor = (item: GuiaItem) => {
-    if (item.urgencia || item.categoria === 'Emergencias') {
+    if (item.urgencia || item.categoria === 'Emergencias' || item.categoria === 'Bomberos') {
       return 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300';
+    }
+    if (item.categoria === 'Policía') {
+      return 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300';
     }
     if (
       item.categoria === 'Hospitales y Sanatorios' ||
@@ -391,7 +396,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
               </div>
               <div>
                 <h3 className="font-extrabold text-lg">Administrar Guía Útil de Nogoyá</h3>
-                <p className="text-xs text-sky-100">Emergencias, bomberos, policía, estaciones, remises, salud y dependencias</p>
+                <p className="text-xs text-sky-100">Emergencias, policía, bomberos, estaciones, remises, salud y dependencias</p>
               </div>
             </div>
             <button
@@ -513,7 +518,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                   rows={2}
                   value={descripcion}
                   onChange={(e) => setDescripcion(e.target.value)}
-                  placeholder="Ej: Guardia médica las 24 hs, carga de combustible y tienda Full, viajes locales y larga distancia..."
+                  placeholder="Ej: Guardia las 24 hs, emergencias, carga de combustible y tienda Full, viajes locales y larga distancia..."
                   className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none resize-none"
                 />
               </div>

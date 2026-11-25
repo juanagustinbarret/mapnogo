@@ -19,6 +19,7 @@ import {
   Navigation,
   ShieldAlert,
   Search,
+  Filter,
   X,
 } from 'lucide-react';
 
@@ -35,6 +36,13 @@ interface GuiaUtilUrgenciaItem {
   orden: number;
   latitud?: number | null;
   longitud?: number | null;
+}
+
+interface OpcionFiltroUrgencia {
+  id: string;
+  label: string;
+  count: number;
+  grupo: 'General' | 'Guía Útil' | 'Oficios 24hs' | 'Comercios de Guardia';
 }
 
 export const UrgenciasPage: React.FC = () => {
@@ -126,7 +134,6 @@ export const UrgenciasPage: React.FC = () => {
   const wpFarmacia = normalizeWhatsAppNumber(farmaciaTurno?.whatsapp ?? '');
   const qLower = busqueda.trim().toLowerCase();
 
-  // Separa emergencias públicas vs lugares 24hs de Guía Útil
   const emergenciasPublicas = useMemo(
     () => guiaItems24hs.filter((item) => item.urgencia || item.categoria === 'Emergencias'),
     [guiaItems24hs]
@@ -137,9 +144,9 @@ export const UrgenciasPage: React.FC = () => {
     [guiaItems24hs]
   );
 
-  // Construye TODOS los chips de filtro dinámicos según lo que esté cargado
+  // Construye las opciones agrupadas para el <select>
   const opcionesFiltro = useMemo(() => {
-    const lista: { id: string; label: string; count: number }[] = [];
+    const lista: OpcionFiltroUrgencia[] = [];
 
     const totalGlobal =
       (farmaciaTurno ? 1 : 0) +
@@ -148,21 +155,31 @@ export const UrgenciasPage: React.FC = () => {
       oficios24hs.length +
       comerciosGuardia.length;
 
-    lista.push({ id: 'todos', label: 'Todo (24hs)', count: totalGlobal });
+    lista.push({
+      id: 'todos',
+      label: 'Todos los servicios 24hs',
+      count: totalGlobal,
+      grupo: 'General',
+    });
 
     if (farmaciaTurno) {
-      lista.push({ id: 'farmacia', label: '💊 Farmacia de Turno', count: 1 });
+      lista.push({
+        id: 'farmacia',
+        label: 'Farmacia de Turno Hoy',
+        count: 1,
+        grupo: 'General',
+      });
     }
 
     if (emergenciasPublicas.length > 0) {
       lista.push({
         id: 'emergencias',
-        label: '🚨 Emergencias Públicas',
+        label: 'Emergencias Públicas',
         count: emergenciasPublicas.length,
+        grupo: 'General',
       });
     }
 
-    // Todas las categorías cargadas en Guía Útil 24hs
     const categoriasGuia = Array.from(
       new Set(lugaresGuia24hsTodos.map((i) => i.categoria).filter(Boolean))
     );
@@ -173,16 +190,17 @@ export const UrgenciasPage: React.FC = () => {
           id: `guia_cat:${cat}`,
           label: cat,
           count,
+          grupo: 'Guía Útil',
         });
       }
     });
 
-    // Todos los rubros de Oficios 24hs cargados
     if (oficios24hs.length > 0) {
       lista.push({
         id: 'oficios_todos',
-        label: '🔧 Técnicos y Oficios 24hs',
+        label: 'Todos los técnicos y oficios 24hs',
         count: oficios24hs.length,
+        grupo: 'Oficios 24hs',
       });
 
       const rubrosOficios = Array.from(
@@ -193,19 +211,20 @@ export const UrgenciasPage: React.FC = () => {
         if (count > 0) {
           lista.push({
             id: `oficio_rubro:${rubroOficio}`,
-            label: `Oficio: ${rubroOficio}`,
+            label: rubroOficio,
             count,
+            grupo: 'Oficios 24hs',
           });
         }
       });
     }
 
-    // Todos los rubros de Comercios de Guardia cargados
     if (comerciosGuardia.length > 0) {
       lista.push({
         id: 'comercios_todos',
-        label: '🏪 Comercios de Guardia',
+        label: 'Todos los comercios de guardia',
         count: comerciosGuardia.length,
+        grupo: 'Comercios de Guardia',
       });
 
       const rubrosComercios = Array.from(
@@ -218,6 +237,7 @@ export const UrgenciasPage: React.FC = () => {
             id: `comercio_rubro:${rubroCom}`,
             label: rubroCom,
             count,
+            grupo: 'Comercios de Guardia',
           });
         }
       });
@@ -225,6 +245,21 @@ export const UrgenciasPage: React.FC = () => {
 
     return lista;
   }, [farmaciaTurno, emergenciasPublicas, lugaresGuia24hsTodos, oficios24hs, comerciosGuardia]);
+
+  const gruposFiltro = useMemo(() => {
+    const ordenGrupos: OpcionFiltroUrgencia['grupo'][] = [
+      'General',
+      'Guía Útil',
+      'Oficios 24hs',
+      'Comercios de Guardia',
+    ];
+    return ordenGrupos
+      .map((grupo) => ({
+        grupo,
+        opciones: opcionesFiltro.filter((o) => o.grupo === grupo),
+      }))
+      .filter((g) => g.opciones.length > 0);
+  }, [opcionesFiltro]);
 
   // Aplicación de filtro activo + búsqueda de texto
   const mostrarFarmacia =
@@ -324,7 +359,7 @@ export const UrgenciasPage: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300">
       {/* BANNER URGENCIAS */}
-      <div className="bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 rounded-3xl p-6 sm:p-8 text-white shadow-xl space-y-4">
+      <div className="bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 rounded-3xl p-5 sm:p-8 text-white shadow-xl space-y-4">
         <div className="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider backdrop-blur-md">
           <Siren className="w-4 h-4 animate-pulse" /> Atención Inmediata
         </div>
@@ -333,53 +368,50 @@ export const UrgenciasPage: React.FC = () => {
           Acceso directo en un toque a emergencias públicas, bomberos, policía, hospitales, sanatorios, farmacia de turno, estaciones de servicio, remises y técnicos 24 horas.
         </p>
 
-        {/* BUSCADOR RÁPIDO EN GUARDIAS */}
-        <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-rose-200 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text"
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            placeholder="Buscar bomberos, policía, remís, hospital, estación..."
-            className="w-full pl-9 pr-9 py-2 rounded-xl bg-white/15 placeholder:text-rose-100/80 text-white text-xs font-bold border border-white/25 focus:outline-none focus:ring-2 focus:ring-white/60"
-          />
-          {busqueda && (
-            <button
-              type="button"
-              onClick={() => setBusqueda('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 text-rose-100 hover:text-white"
-              aria-label="Limpiar búsqueda"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
-        </div>
-
-        {/* TODOS LOS FILTROS DINÁMICOS CARGADOS */}
-        <div className="flex flex-wrap gap-2 pt-1">
-          {opcionesFiltro.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFiltro(tab.id)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 ${
-                filtro === tab.id
-                  ? 'bg-white text-rose-700 shadow-md'
-                  : 'bg-white/20 text-white hover:bg-white/30'
-              }`}
-            >
-              <span>{tab.label}</span>
-              <span
-                className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${
-                  filtro === tab.id
-                    ? 'bg-rose-100 text-rose-700'
-                    : 'bg-black/20 text-white'
-                }`}
+        {/* BARRA DE BÚSQUEDA + LISTA DESPLEGABLE DE RUBROS (RESPONSIVA SIN CORTES) */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-1">
+          {/* Buscador */}
+          <div className="relative md:col-span-7 min-w-0">
+            <Search className="w-4 h-4 text-rose-200 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Buscar bomberos, policía, remís, hospital..."
+              className="w-full h-11 pl-10 pr-10 rounded-2xl bg-white/15 placeholder:text-rose-100/80 text-white text-xs sm:text-sm font-bold border border-white/25 focus:outline-none focus:ring-2 focus:ring-white/70"
+            />
+            {busqueda && (
+              <button
+                type="button"
+                onClick={() => setBusqueda('')}
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-rose-100 hover:text-white"
+                aria-label="Limpiar búsqueda"
               >
-                {tab.count}
-              </span>
-            </button>
-          ))}
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Lista desplegable (Select) */}
+          <div className="relative md:col-span-5 min-w-0">
+            <Filter className="w-4 h-4 text-rose-600 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <select
+              aria-label="Filtrar urgencias por categoría o rubro"
+              value={filtro}
+              onChange={(e) => setFiltro(e.target.value)}
+              className="w-full h-11 pl-10 pr-8 rounded-2xl bg-white text-gray-900 text-xs sm:text-sm font-extrabold border border-white/40 shadow-md focus:outline-none focus:ring-2 focus:ring-white/80 cursor-pointer truncate"
+            >
+              {gruposFiltro.map(({ grupo, opciones }) => (
+                <optgroup key={grupo} label={grupo}>
+                  {opciones.map((op) => (
+                    <option key={op.id} value={op.id}>
+                      {op.label} ({op.count})
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 

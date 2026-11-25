@@ -7,6 +7,7 @@ import {
   X,
   Phone,
   MapPin,
+  Shield,
   ShieldAlert,
   HeartPulse,
   Building2,
@@ -165,6 +166,8 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
 
   const categoriasBase = [
     'Emergencias',
+    'Policía',
+    'Bomberos',
     'Hospitales y Sanatorios',
     'Clínicas y Consultorios',
     'Salud',
@@ -196,7 +199,10 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
   const getCategoriaIcon = (cat: string) => {
     switch (cat) {
       case 'Emergencias':
+      case 'Bomberos':
         return <Flame className="w-4 h-4 text-rose-500" />;
+      case 'Policía':
+        return <Shield className="w-4 h-4 text-blue-600" />;
       case 'Hospitales y Sanatorios':
         return <HeartPulse className="w-4 h-4 text-emerald-600" />;
       case 'Clínicas y Consultorios':
@@ -451,7 +457,7 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
               </div>
               <div>
                 <h3 className="font-extrabold text-lg">Guía Útil de Nogoyá</h3>
-                <p className="text-xs text-sky-100">Emergencias, bomberos, policía, estaciones, remises, salud y más</p>
+                <p className="text-xs text-sky-100">Emergencias, policía, bomberos, estaciones, remises, salud y más</p>
               </div>
             </div>
             <button
