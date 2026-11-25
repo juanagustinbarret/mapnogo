@@ -5,8 +5,11 @@ import { supabase } from '@/lib/supabase';
 import { CartelQrModal } from '@/components/CartelQrModal';
 import { DOMINIO_QR, slugLimpio } from '@/lib/rutasQr';
 import {
+  crearFranjas24hsTodosLosDias,
+  es24hsFlag,
   estaAbiertoGuiaAhora,
   formatearFranjasLegibles,
+  tieneFranjas24hsTodosLosDias,
   type FranjaHorarioGuia,
 } from '@/lib/horariosGuia';
 import {
@@ -118,14 +121,22 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
   const markerRef = useRef<L.Marker | null>(null);
 
   const cargarItemEnFormulario = (item: GuiaItem) => {
-    const franjasItem = Array.isArray(item.franjas_horarias) ? item.franjas_horarias : [];
+    const marcado24 = es24hsFlag(item.es_24hs);
+    const franjasGuardadas = Array.isArray(item.franjas_horarias) ? item.franjas_horarias : [];
+    const franjasItem =
+      franjasGuardadas.length > 0
+        ? franjasGuardadas
+        : marcado24
+        ? crearFranjas24hsTodosLosDias()
+        : [];
+
     setEditId(item.id);
     setNombre(item.nombre);
     setCategoria(item.categoria);
     setTelefono(item.telefono || '');
     setWhatsapp(item.whatsapp || '');
     setDireccion(item.direccion || '');
-    setHorarios(item.horarios || '');
+    setHorarios(item.horarios || (marcado24 ? 'Atención las 24 hs' : ''));
     setFranjas(franjasItem);
     if (franjasItem[0]) {
       setAperturaNueva(franjasItem[0].apertura.slice(0, 5));
@@ -133,7 +144,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     }
     setDescripcion(item.descripcion || '');
     setFotos(Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS) : []);
-    setEs24hs(Boolean(item.es_24hs));
+    setEs24hs(marcado24);
     setUrgencia(Boolean(item.urgencia));
     setVisible(item.visible !== false);
     setLatitud(item.latitud ?? null);
@@ -273,22 +284,32 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     }
   };
 
+  const activar24hsSieteDias = () => {
+    const franjas24 = crearFranjas24hsTodosLosDias();
+    setEs24hs(true);
+    setFranjas(franjas24);
+    setHorarios('Atención las 24 hs');
+  };
+
   const handleToggle24hs = (checked: boolean) => {
-    setEs24hs(checked);
     if (checked) {
-      setFranjas([]);
-      if (!horarios.trim() || horarios === formatearFranjasLegibles(franjas, false)) {
-        setHorarios('Atención las 24 hs');
+      activar24hsSieteDias();
+    } else {
+      setEs24hs(false);
+      if (tieneFranjas24hsTodosLosDias(franjas)) {
+        setFranjas([]);
       }
-    } else if (horarios === 'Atención las 24 hs') {
-      setHorarios(formatearFranjasLegibles(franjas, false));
+      if (horarios === 'Atención las 24 hs') {
+        setHorarios('');
+      }
     }
   };
 
   const agregarFranja = () => {
     if (!aperturaNueva || !cierreNueva) return;
+    const baseSin24 = tieneFranjas24hsTodosLosDias(franjas) ? [] : franjas;
     const actualizada = [
-      ...franjas,
+      ...baseSin24,
       { dia: diaNuevaFranja, apertura: aperturaNueva, cierre: cierreNueva },
     ];
     setFranjas(actualizada);
@@ -298,7 +319,8 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
 
   const copiarHorarioALunesAViernes = () => {
     if (!aperturaNueva || !cierreNueva) return;
-    const sinLunVie = franjas.filter((f) => !DIAS_LUN_A_VIE.includes(Number(f.dia)));
+    const base = tieneFranjas24hsTodosLosDias(franjas) ? [] : franjas;
+    const sinLunVie = base.filter((f) => !DIAS_LUN_A_VIE.includes(Number(f.dia)));
     const franjasLunVie: FranjaHorarioGuia[] = DIAS_LUN_A_VIE.map((dia) => ({
       dia,
       apertura: aperturaNueva,
@@ -395,7 +417,8 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
 
     setSaving(true);
     try {
-      const franjasGuardadas = es24hs ? [] : franjas;
+      const franjasGuardadas =
+        es24hs && franjas.length === 0 ? crearFranjas24hsTodosLosDias() : franjas;
       const payload = {
         nombre: nombre.trim(),
         categoria,
@@ -623,13 +646,22 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                   <span className="text-[11px] font-bold text-gray-500 uppercase">
                     Franjas horarias por día (para filtro &ldquo;Abierto ahora&rdquo;)
                   </span>
-                  <button
-                    type="button"
-                    onClick={copiarHorarioALunesAViernes}
-                    className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-100 inline-flex items-center gap-1 transition"
-                  >
-                    <Copy className="w-3 h-3" /> Copiar a Lun–Vie ({aperturaNueva}–{cierreNueva})
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={activar24hsSieteDias}
+                      className="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold hover:bg-emerald-100 inline-flex items-center gap-1 transition"
+                    >
+                      <Clock className="w-3 h-3" /> Cargar 7 días 24 hs
+                    </button>
+                    <button
+                      type="button"
+                      onClick={copiarHorarioALunesAViernes}
+                      className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-100 inline-flex items-center gap-1 transition"
+                    >
+                      <Copy className="w-3 h-3" /> Copiar a Lun–Vie ({aperturaNueva}–{cierreNueva})
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
@@ -700,9 +732,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                   </div>
                 ) : (
                   <p className="text-[11px] text-gray-400">
-                    {es24hs
-                      ? 'Marcado como 24 hs: siempre figura disponible en "Abierto ahora" y en el filtro "24 hs".'
-                      : 'Elegí apertura y cierre y tocá "Copiar a Lun–Vie" si es el mismo horario de lunes a viernes, o sumá franjas por día.'}
+                    Elegí apertura y cierre y tocá &ldquo;Copiar a Lun–Vie&rdquo;, &ldquo;Cargar 7 días 24 hs&rdquo; o sumá franjas por día.
                   </p>
                 )}
               </div>
@@ -902,12 +932,12 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                                 OCULTO
                               </span>
                             )}
-                            {item.es_24hs && (
+                            {es24hsFlag(item.es_24hs) && (
                               <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">
                                 24 HS
                               </span>
                             )}
-                            {abiertoAhora && !item.es_24hs && (
+                            {abiertoAhora && !es24hsFlag(item.es_24hs) && (
                               <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] font-extrabold">
                                 ABIERTO AHORA
                               </span>

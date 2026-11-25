@@ -5,10 +5,12 @@ export interface FranjaHorarioGuia {
 }
 
 export interface GuiaConHorarios {
-  es_24hs?: boolean;
+  es_24hs?: boolean | string | null;
   horarios?: string | null;
   franjas_horarias?: FranjaHorarioGuia[] | null;
 }
+
+export const TODOS_LOS_DIAS = [0, 1, 2, 3, 4, 5, 6];
 
 const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
@@ -21,6 +23,34 @@ function horaAMinutos(hhmm: string): number | null {
     return null;
   }
   return h * 60 + m;
+}
+
+export function es24hsFlag(valor: unknown): boolean {
+  if (valor === true) return true;
+  if (typeof valor === 'string' && valor.trim().toLowerCase() === 'true') return true;
+  return false;
+}
+
+export function crearFranjas24hsTodosLosDias(): FranjaHorarioGuia[] {
+  return TODOS_LOS_DIAS.map((dia) => ({
+    dia,
+    apertura: '00:00',
+    cierre: '23:59',
+  }));
+}
+
+export function tieneFranjas24hsTodosLosDias(
+  franjas: FranjaHorarioGuia[] | null | undefined
+): boolean {
+  if (!Array.isArray(franjas)) return false;
+  return TODOS_LOS_DIAS.every((dia) =>
+    franjas.some(
+      (f) =>
+        Number(f.dia) === dia &&
+        f.apertura.slice(0, 5) === '00:00' &&
+        (f.cierre.slice(0, 5) === '23:59' || f.cierre.slice(0, 5) === '00:00')
+    )
+  );
 }
 
 export function obtenerContextoArgentina(ahora: Date = new Date()): {
@@ -57,7 +87,7 @@ export function estaAbiertoGuiaAhora(
   item: GuiaConHorarios,
   ahora: Date = new Date()
 ): boolean {
-  if (item.es_24hs) return true;
+  if (es24hsFlag(item.es_24hs)) return true;
 
   const franjas = Array.isArray(item.franjas_horarias) ? item.franjas_horarias : [];
   if (franjas.length === 0) return false;
@@ -85,9 +115,9 @@ export function estaAbiertoGuiaAhora(
 
 export function formatearFranjasLegibles(
   franjas: FranjaHorarioGuia[] | null | undefined,
-  es24hs?: boolean
+  es24hs?: boolean | string | null
 ): string {
-  if (es24hs) return 'Atención las 24 hs';
+  if (es24hsFlag(es24hs)) return 'Atención las 24 hs';
   if (!Array.isArray(franjas) || franjas.length === 0) return '';
 
   const validas = franjas.filter(
