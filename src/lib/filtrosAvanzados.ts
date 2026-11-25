@@ -41,26 +41,23 @@ export const esNuevo = (creado: string | null | undefined, ahora: Date) => {
  * Evalúa si el comercio atiende de noche (20:00 hs en adelante o 24hs continuas).
  */
 export function tieneHorarioNocturno(horarios: HorarioAtencion[]): boolean {
-  if (!horarios || horarios.length === 0) return false;
+  if (!Array.isArray(horarios) || horarios.length === 0) return false;
 
   return horarios.some((h) => {
-    if (!h.activo) return false;
+    if (!h || !h.activo) return false;
 
-    const apertura = String(h.hora_apertura).slice(0, 5);
-    const cierre = String(h.hora_cierre).slice(0, 5);
+    const apertura = String(h.hora_apertura ?? '').slice(0, 5);
+    const cierre = String(h.hora_cierre ?? '').slice(0, 5);
 
-    // Caso 24 horas continuas
     if (apertura === '00:00' && (cierre === '23:59' || cierre === '00:00' || cierre === '24:00')) {
       return true;
     }
 
-    // Abre a partir de las 20:00
     if (apertura >= '20:00') {
       return true;
     }
 
-    // Cruza la medianoche (ej. abre 19:00 y cierra a las 02:00)
-    if (cierre < apertura && (apertura >= '20:00' || cierre <= '06:00')) {
+    if (Boolean(h.cruza_medianoche) || (cierre < apertura && (apertura >= '20:00' || cierre <= '06:00'))) {
       return true;
     }
 
@@ -122,13 +119,10 @@ export function filtrarComerciosMapa(
     if (filtros.soloMejorPuntaje && !tieneBuenPuntaje(c.puntajeNogoyork)) return false;
     if (filtros.soloNuevos && !esNuevo(c.created_at, ahora)) return false;
 
-    // Filtro 24 hs
     if (filtros.solo24Hs && !comercioEs24Hs(c)) return false;
 
-    // 5. Filtro Nocturno (20hs+)
     if (filtros.soloNocturno && !tieneHorarioNocturno(c.horarios || [])) return false;
 
-    // 6. Delivery
     if (filtros.soloDelivery) {
       if (!c.tiene_delivery) return false;
       if (filtros.conMomentoDelivery) {
@@ -138,15 +132,15 @@ export function filtrarComerciosMapa(
       }
     }
 
-    // 7. Farmacia de turno
     if (filtros.soloFarmaciasTurno) {
       if (!farmaciasTurnoIds.includes(c.id)) return false;
     }
 
-    // 8. Abierto ahora
     if (filtros.soloAbiertos) {
-      const estado: StatusHorarioResult | undefined = c.estadoAtencion;
-      const abierto = estado ? estaAbierto(estado) : comercioEstaAbiertoAhora(c.horarios || [], ahora);
+      const horariosComercio: HorarioAtencion[] = Array.isArray(c.horarios) ? c.horarios : [];
+      const estadoEvaluado = evaluarEstadoHorario(horariosComercio, ahora);
+      const estadoProp: StatusHorarioResult | undefined = c.estadoAtencion;
+      const abierto = estaAbierto(estadoEvaluado) || (estadoProp ? estaAbierto(estadoProp) : false);
       if (!abierto) return false;
     }
 

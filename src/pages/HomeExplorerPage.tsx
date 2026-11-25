@@ -54,7 +54,7 @@ import {
   Flame,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { evaluarEstadoHorario } from '@/lib/scheduleEvaluator';
+import { esHorario24Hs, evaluarEstadoHorario } from '@/lib/scheduleEvaluator';
 import { InsigniaRubro } from '@/components/InsigniaRubro';
 import {
   estadoDeliveryDelComercio,
@@ -124,6 +124,102 @@ async function obtenerUbicacionGeocodificada(lat: number, lng: number): Promise<
   } catch {
     return 'Ubicación GPS detectada';
   }
+}
+
+function textoTiene24Hs(texto: string): boolean {
+  const norm = texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return /\b24\s*hs\b|\b24\s*h\b|\b24\s*horas\b|\b24hs\b|00:00\s*[-–aA]\s*(24:00|23:59|00:00)/.test(
+    norm
+  );
+}
+
+function textoTieneNocturno(texto: string): boolean {
+  if (textoTiene24Hs(texto)) return true;
+  const norm = texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return /\bnocturn|\bnoche\b|\bguardia\b|\burgencia/.test(norm);
+}
+
+function guiaItemEs24Hs(g: GuiaUtilItem): boolean {
+  const extra = g as GuiaUtilItem & {
+    es_24hs?: boolean | null;
+    horario_texto?: string | null;
+    descripcion?: string | null;
+    horarios?: HorarioAtencion[] | null;
+  };
+
+  if (extra.es_24hs === true) return true;
+  if (Array.isArray(extra.horarios) && extra.horarios.length > 0) {
+    if (esHorario24Hs(extra.horarios)) return true;
+  }
+
+  const combinado = [
+    g.nombre ?? '',
+    g.categoria ?? '',
+    extra.horario_texto ?? '',
+    extra.descripcion ?? '',
+  ].join(' ');
+
+  return textoTiene24Hs(combinado);
+}
+
+function guiaItemEstaAbiertoAhora(g: GuiaUtilItem, ahora: Date): boolean {
+  if (guiaItemEs24Hs(g)) return true;
+
+  const extra = g as GuiaUtilItem & {
+    horario_texto?: string | null;
+    descripcion?: string | null;
+    horarios?: HorarioAtencion[] | null;
+  };
+
+  if (Array.isArray(extra.horarios) && extra.horarios.length > 0) {
+    const estado = evaluarEstadoHorario(extra.horarios, ahora);
+    return estado.estado === 'abierto' || estado.estado === 'cierra_pronto';
+  }
+
+  // Si es de urgencia / guardia permanente (policía, bomberos, hospital) está abierto 24hs
+  if (g.urgencia) return true;
+
+  const combinado = `${g.nombre ?? ''} ${g.categoria ?? ''} ${extra.horario_texto ?? ''} ${extra.descripcion ?? ''}`;
+  return textoTiene24Hs(combinado);
+}
+
+function guiaItemEsNocturno(g: GuiaUtilItem): boolean {
+  if (guiaItemEs24Hs(g) || g.urgencia) return true;
+  const extra = g as GuiaUtilItem & {
+    horario_texto?: string | null;
+    descripcion?: string | null;
+  };
+  const combinado = `${g.nombre ?? ''} ${g.categoria ?? ''} ${extra.horario_texto ?? ''} ${extra.descripcion ?? ''}`;
+  return textoTieneNocturno(combinado);
+}
+
+function oficioEs24Hs(o: Oficio): boolean {
+  if (o.urgencias_24hs) return true;
+  const combinado = [
+    o.horario_texto ?? '',
+    o.descripcion_corta ?? '',
+    o.descripcion_completa ?? '',
+    ...(Array.isArray(o.servicios) ? o.servicios : []),
+  ].join(' ');
+  return textoTiene24Hs(combinado);
+}
+
+function oficioEstaAbiertoAhora(o: Oficio): boolean {
+  if (oficioEs24Hs(o)) return true;
+  const combinado = `${o.horario_texto ?? ''} ${o.descripcion_corta ?? ''}`;
+  return textoTiene24Hs(combinado);
+}
+
+function oficioEsNocturno(o: Oficio): boolean {
+  if (oficioEs24Hs(o)) return true;
+  const combinado = `${o.horario_texto ?? ''} ${o.descripcion_corta ?? ''} ${o.descripcion_completa ?? ''}`;
+  return textoTieneNocturno(combinado);
 }
 
 export const HomeExplorerPage: React.FC = () => {
@@ -783,12 +879,11 @@ export const HomeExplorerPage: React.FC = () => {
 
   const searchLower = search.trim().toLowerCase();
 
-  const hayFiltroComercioActivo =
+  // Filtros exclusivos de comercios (no incluyen 24 hs, Abierto Ahora ni Noche,
+  // que también aplican a Guía Útil y Oficios)
+  const hayFiltroSoloComercio =
     soloEmprendimientos ||
     selectedRubro !== '' ||
-    soloAbiertos ||
-    solo24Hs ||
-    soloNocturno ||
     soloDelivery ||
     momentoDelivery !== null ||
     soloFarmaciasTurno ||
@@ -809,36 +904,46 @@ export const HomeExplorerPage: React.FC = () => {
   const permitirGuiaUtilEnMapa =
     capaMapa === 'guia_util' ||
     hayFiltroGuiaEspecifico ||
-    (capaMapa === 'todos' && !hayFiltroComercioActivo);
+    (capaMapa === 'todos' && !hayFiltroSoloComercio);
 
-  const oficiosFiltradosMapa =
-    !hayFiltroGuiaEspecifico &&
-    (capaMapa === 'todos' || capaMapa === 'oficios')
-      ? oficiosMapa.filter((o) => {
-          if (
-            searchLower &&
-            !o.nombre.toLowerCase().includes(searchLower) &&
-            !o.oficio_rubro.toLowerCase().includes(searchLower) &&
-            !(o.zona_cobertura || '').toLowerCase().includes(searchLower)
-          ) {
-            return false;
-          }
-          if (
-            filtrarPorRadio &&
-            radioKm !== null &&
-            userLocation &&
-            o.latitud != null &&
-            o.longitud != null
-          ) {
-            const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, o.latitud, o.longitud);
-            if (d > radioKm) return false;
-          }
-          return true;
-        })
-      : [];
+  const permitirOficiosEnMapa =
+    capaMapa === 'oficios' ||
+    (!hayFiltroGuiaEspecifico && !hayFiltroSoloComercio && capaMapa === 'todos');
+
+  const oficiosFiltradosMapa = permitirOficiosEnMapa
+    ? oficiosMapa.filter((o) => {
+        if (solo24Hs && !oficioEs24Hs(o)) return false;
+        if (soloAbiertos && !oficioEstaAbiertoAhora(o)) return false;
+        if (soloNocturno && !oficioEsNocturno(o)) return false;
+
+        if (
+          searchLower &&
+          !o.nombre.toLowerCase().includes(searchLower) &&
+          !o.oficio_rubro.toLowerCase().includes(searchLower) &&
+          !(o.zona_cobertura || '').toLowerCase().includes(searchLower)
+        ) {
+          return false;
+        }
+        if (
+          filtrarPorRadio &&
+          radioKm !== null &&
+          userLocation &&
+          o.latitud != null &&
+          o.longitud != null
+        ) {
+          const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, o.latitud, o.longitud);
+          if (d > radioKm) return false;
+        }
+        return true;
+      })
+    : [];
 
   const guiaUtilFiltradaMapa = permitirGuiaUtilEnMapa
     ? guiaUtilMapa.filter((g) => {
+        if (solo24Hs && !guiaItemEs24Hs(g)) return false;
+        if (soloAbiertos && !guiaItemEstaAbiertoAhora(g, ahora)) return false;
+        if (soloNocturno && !guiaItemEsNocturno(g)) return false;
+
         const cat = (g.categoria || '').toLowerCase();
         const nom = (g.nombre || '').toLowerCase();
         const descGuia = ((g as { descripcion?: string | null }).descripcion || '').toLowerCase();
@@ -935,13 +1040,13 @@ export const HomeExplorerPage: React.FC = () => {
     ? emprendimientosFiltrados
     : [];
 
-  const guiaUtilConPinCount = (
-    hayFiltroGuiaEspecifico
-      ? guiaUtilFiltradaMapa
-      : permitirGuiaUtilEnMapa
-      ? guiaUtilFiltradaMapa
-      : []
-  ).filter((g) => typeof g.latitud === 'number' && typeof g.longitud === 'number').length;
+  const guiaUtilConPinCount = guiaUtilFiltradaMapa.filter(
+    (g) => typeof g.latitud === 'number' && typeof g.longitud === 'number'
+  ).length;
+
+  const oficiosConPinCount = oficiosFiltradosMapa.filter(
+    (o) => typeof o.latitud === 'number' && typeof o.longitud === 'number'
+  ).length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 animate-in fade-in duration-300">
@@ -1143,9 +1248,6 @@ export const HomeExplorerPage: React.FC = () => {
               <button
                 onClick={() => {
                   const proximo = !soloAbiertos;
-                  if (proximo && !soloEstacionesServicio && !soloClinicas) {
-                    limpiarFiltrosGuia();
-                  }
                   setSoloAbiertos(proximo);
                 }}
                 className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
@@ -1161,9 +1263,6 @@ export const HomeExplorerPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const proximo = !solo24Hs;
-                  if (proximo && !soloEstacionesServicio && !soloClinicas) {
-                    limpiarFiltrosGuia();
-                  }
                   setSolo24Hs(proximo);
                 }}
                 aria-pressed={solo24Hs}
@@ -1179,9 +1278,6 @@ export const HomeExplorerPage: React.FC = () => {
               <button
                 onClick={() => {
                   const proximo = !soloNocturno;
-                  if (proximo && !soloEstacionesServicio && !soloClinicas) {
-                    limpiarFiltrosGuia();
-                  }
                   setSoloNocturno(proximo);
                 }}
                 className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
@@ -1761,7 +1857,7 @@ export const HomeExplorerPage: React.FC = () => {
           },
           {
             id: 'oficios',
-            label: `Oficios (${oficiosMapa.length})`,
+            label: `Oficios (${oficiosConPinCount})`,
             color: 'bg-amber-600 text-white',
           },
           {
@@ -1862,9 +1958,9 @@ export const HomeExplorerPage: React.FC = () => {
                   : soloEmprendimientos
                   ? 'No se encontraron emprendimientos con esos filtros'
                   : solo24Hs
-                  ? 'No hay comercios de 24 hs cargados con esos filtros'
+                  ? 'No hay comercios de 24 hs cargados con esos filtros (mirá los puntos de 24 hs en el mapa)'
                   : soloAbiertos
-                  ? 'No hay negocios abiertos en este momento'
+                  ? 'No hay comercios abiertos en este momento (mirá los puntos abiertos en el mapa)'
                   : soloNocturno
                   ? 'No hay comercios con atención nocturna (20hs+) cargados'
                   : soloDelivery && momentoDelivery
