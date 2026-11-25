@@ -1,5 +1,5 @@
 import React from 'react';
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, useSearchParams } from 'react-router-dom';
 import { AuthProvider } from '@/context/AuthContext';
 import { ThemeProvider } from '@/context/ThemeContext';
 import { Navbar } from '@/components/Navbar';
@@ -8,6 +8,7 @@ import { ProtectedRoute } from '@/components/ProtectedRoute';
 import { QrFichaRedireccion, QrResenasRedireccion } from '@/pages/QrRedireccion';
 import { HomeExplorerPage } from '@/pages/HomeExplorerPage';
 import { CommerceDetailPage } from '@/pages/CommerceDetailPage';
+import { GuiaUtilDetailPage } from '@/pages/GuiaUtilDetailPage';
 import { diferida } from '@/components/CargaDiferida';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
@@ -34,6 +35,17 @@ const AdminLoginPage = diferida(() => import('@/pages/AdminLoginPage'), 'AdminLo
 const ResetPasswordPage = diferida(() => import('@/pages/ResetPasswordPage'), 'ResetPasswordPage');
 const AdminSolicitudesPasswordPage = diferida(() => import('@/pages/admin/AdminSolicitudesPasswordPage'), 'AdminSolicitudesPasswordPage');
 
+const RutaRaiz: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const guiaId = searchParams.get('guia');
+
+  if (guiaId) {
+    return <GuiaUtilDetailPage idDirecto={guiaId} />;
+  }
+
+  return <HomeExplorerPage />;
+};
+
 export const App: React.FC = () => {
   // El service worker lo registra vite-plugin-pwa (registerSW.js, vite.config.ts)
   return (
@@ -45,7 +57,8 @@ export const App: React.FC = () => {
               <Navbar />
               <Routes>
                 {/* Rutas Públicas */}
-                <Route path="/" element={<HomeExplorerPage />} />
+                <Route path="/" element={<RutaRaiz />} />
+                <Route path="/guia/:id" element={<GuiaUtilDetailPage />} />
                 <Route path="/comercio/:slug" element={<CommerceDetailPage />} />
                 <Route path="/n/:slug/resenas" element={<QrResenasRedireccion />} />
                 <Route path="/n/:slug" element={<QrFichaRedireccion />} />

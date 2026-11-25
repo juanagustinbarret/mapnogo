@@ -96,7 +96,6 @@ function formatearDistanciaTexto(distanciaKm: number | null): string {
   return `a ${distanciaKm.toFixed(1)} km`;
 }
 
-// Reverse Geocoding dinámico a Nominatim (OpenStreetMap) - Devuelve solo la ciudad
 async function obtenerUbicacionGeocodificada(lat: number, lng: number): Promise<string> {
   try {
     const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=14`);
@@ -114,6 +113,7 @@ async function obtenerUbicacionGeocodificada(lat: number, lng: number): Promise<
 export const HomeExplorerPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const emprendimientosParam = searchParams.get('emprendimientos') === '1';
+  const guiaParam = searchParams.get('guia');
 
   const [comercios, setComercios] = useState<ComercioListado[]>([]);
   const [oficiosMapa, setOficiosMapa] = useState<Oficio[]>([]);
@@ -161,8 +161,23 @@ export const HomeExplorerPage: React.FC = () => {
   const [errorExtra, setErrorExtra] = useState('');
 
   const [farmaciaDeTurno, setFarmaciaDeTurno] = useState<ComercioListado | null>(null);
-  const [modalGuiaUtilOpen, setModalGuiaUtilOpen] = useState(false);
+  const [modalGuiaUtilOpen, setModalGuiaUtilOpen] = useState(Boolean(guiaParam));
   const [guiaUtilSeleccionada, setGuiaUtilSeleccionada] = useState<GuiaUtilItem | null>(null);
+
+  // Abrir automáticamente la ficha de Guía Útil si se escaneó un QR con ?guia=<id>
+  useEffect(() => {
+    if (!guiaParam) return;
+    setModalGuiaUtilOpen(true);
+
+    if (guiaUtilMapa.length === 0) return;
+    const limpia = guiaParam.replace(/^guia-/, '');
+    const encontrada = guiaUtilMapa.find(
+      (g) => String(g.id) === String(guiaParam) || String(g.id) === String(limpia)
+    );
+    if (encontrada) {
+      setGuiaUtilSeleccionada(encontrada);
+    }
+  }, [guiaParam, guiaUtilMapa]);
 
   const [soloAbiertos, setSoloAbiertos] = useState(false);
   const [soloDelivery, setSoloDelivery] = useState(false);
@@ -549,7 +564,6 @@ export const HomeExplorerPage: React.FC = () => {
       const nombreLower = (c.nombre || '').toLowerCase();
       const rubroNombre = (c.rubro?.nombre || '').toLowerCase();
 
-      // 1. Filtro Cobro de Servicios (Pago Fácil, Rapipago, etc.)
       if (soloCobroServicios) {
         const tieneCobro =
           servicios.some((s: string) => s.includes('rapipago') || s.includes('pago facil') || s.includes('cobro') || s.includes('bapro')) ||
@@ -559,7 +573,6 @@ export const HomeExplorerPage: React.FC = () => {
         if (!tieneCobro) return false;
       }
 
-      // 2. Filtro Auxilio Mecánico, Grúas y Gomerías
       if (soloAuxilioMecanico) {
         const esAuxilio =
           servicios.some((s: string) => s.includes('grúa') || s.includes('auxilio') || s.includes('gomería') || s.includes('taller')) ||
@@ -570,7 +583,6 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esAuxilio) return false;
       }
 
-      // 3. Filtro Estaciones de Servicio (Combustible, Nafta, YPF, Shell, Axion, Puma, etc.)
       if (soloEstacionesServicio) {
         const esEstacion =
           rubroNombre.includes('estación') ||
@@ -591,7 +603,6 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esEstacion) return false;
       }
 
-      // 4. Filtro Peluquerías & Barberías
       if (soloPeluquerias) {
         const esPelu =
           rubroNombre.includes('peluquer') ||
@@ -604,7 +615,6 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esPelu) return false;
       }
 
-      // 5. Filtro Lavaderos de Autos
       if (soloLavaderos) {
         const esLavadero =
           rubroNombre.includes('lavadero') ||
@@ -613,7 +623,6 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esLavadero) return false;
       }
 
-      // 6. Filtro Clínicas, Hospitales y Salud
       if (soloClinicas || filtroGuiaRapido === 'salud') {
         const esClinica =
           rubroNombre.includes('clínic') ||
@@ -631,7 +640,6 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esClinica) return false;
       }
 
-      // 7. Momento Gastronómico
       if (momentoComida === 'desayuno_merienda') {
         const esDesayuno =
           rubroNombre.includes('panader') ||
@@ -650,7 +658,6 @@ export const HomeExplorerPage: React.FC = () => {
         if (!esComida) return false;
       }
 
-      // 8. Filtro Dietario
       if (filtroDietario === 'sin_tacc') {
         const tieneSinTacc =
           servicios.some((s: string) => s.includes('tacc') || s.includes('celiaco')) || desc.includes('tacc') || desc.includes('celíaco');
@@ -678,7 +685,6 @@ export const HomeExplorerPage: React.FC = () => {
       return a.nombre.localeCompare(b.nombre);
     });
 
-  // Filtrado de Oficios y Guía Útil para las capas del mapa
   const searchLower = search.trim().toLowerCase();
 
   const oficiosFiltradosMapa =
@@ -785,6 +791,7 @@ export const HomeExplorerPage: React.FC = () => {
       <GuiaUtilModal
         isOpen={modalGuiaUtilOpen}
         initialItem={guiaUtilSeleccionada}
+        onOpenFromUrl={() => setModalGuiaUtilOpen(true)}
         onClose={() => {
           setModalGuiaUtilOpen(false);
           setGuiaUtilSeleccionada(null);
@@ -1079,7 +1086,6 @@ export const HomeExplorerPage: React.FC = () => {
                 <HeartPulse className="w-3.5 h-3.5" /> Farmacia de Turno
               </button>
 
-              {/* FILTRO POLICÍA */}
               <button
                 type="button"
                 onClick={() => toggleFiltroGuiaRapido('policia')}
@@ -1093,7 +1099,6 @@ export const HomeExplorerPage: React.FC = () => {
                 <Shield className="w-3.5 h-3.5" /> Policía
               </button>
 
-              {/* FILTRO HOSPITAL O CLÍNICA */}
               <button
                 type="button"
                 onClick={() => toggleFiltroGuiaRapido('salud')}
@@ -1107,7 +1112,6 @@ export const HomeExplorerPage: React.FC = () => {
                 <Stethoscope className="w-3.5 h-3.5" /> Hospital / Clínica
               </button>
 
-              {/* FILTRO BOMBEROS */}
               <button
                 type="button"
                 onClick={() => toggleFiltroGuiaRapido('bomberos')}
@@ -1440,7 +1444,7 @@ export const HomeExplorerPage: React.FC = () => {
         </div>
       </div>
 
-      {/* SELECTOR DE CAPAS DEL MAPA (TODO / COMERCIOS / EMPRENDEDORES / OFICIOS / GUÍA ÚTIL) */}
+      {/* SELECTOR DE CAPAS DEL MAPA */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-bold text-gray-500 dark:text-gray-400">Ver en el mapa:</span>
         {[

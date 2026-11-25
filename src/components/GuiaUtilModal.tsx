@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { getCachedData, setCachedData } from '@/lib/offlineStore';
 import { GuiaUtilItem } from '@/types/database.types';
 import { CartelQrModal } from '@/components/CartelQrModal';
+import { DOMINIO_QR, slugLimpio } from '@/lib/rutasQr';
 import {
   X,
   Phone,
@@ -54,25 +56,28 @@ const formatWhatsAppUrl = (rawPhone: string, nombreLugar: string) => {
   return `https://wa.me/${digits}?text=${text}`;
 };
 
-const toSlug = (texto: string) =>
-  texto
+const getGuiaUrl = (id: string) => `${DOMINIO_QR}/guia/${encodeURIComponent(id)}`;
+
+function normalizarClave(texto: string): string {
+  return texto
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'guia-util';
+    .replace(/^-+|-+$/g, '');
+}
 
-const getGuiaUrl = (id: string) => `${window.location.origin}/?guia=${encodeURIComponent(id)}`;
+function buscarItemGuia(lista: GuiaItem[], rawParam: string): GuiaItem | null {
+  const limpio = rawParam.trim().replace(/^guia-/i, '');
+  const claveNorm = normalizarClave(limpio);
 
-const syncUrlGuiaParam = (guiaId: string | null) => {
-  const url = new URL(window.location.href);
-  if (guiaId) {
-    url.searchParams.set('guia', guiaId);
-  } else {
-    url.searchParams.delete('guia');
-  }
-  window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
-};
+  return (
+    lista.find((i) => String(i.id).toLowerCase() === rawParam.trim().toLowerCase()) ??
+    lista.find((i) => String(i.id).toLowerCase() === limpio.toLowerCase()) ??
+    lista.find((i) => normalizarClave(i.nombre) === claveNorm) ??
+    null
+  );
+}
 
 export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
   isOpen,
@@ -80,89 +85,122 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
   initialItem = null,
   onOpenFromUrl,
 }) => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const guiaParam = searchParams.get('guia');
+
   const [items, setItems] = useState<GuiaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [categoriaActiva, setCategoriaActiva] = useState('Todas');
   const [solo24hs, setSolo24hs] = useState(false);
 
   // Vista de Ficha seleccionada
-  const [fichaSeleccionada, setFichaSeleccionada] = useState<GuiaItem | null>(null);
+  const [fichaSeleccionada, setFichaSeleccionada] = useState<GuiaItem | null>(initialItem);
   const [fotoActivaIdx, setFotoActivaIdx] = useState(0);
 
   // Item seleccionado para el Modal de Cartel QR
   const [qrItem, setQrItem] = useState<GuiaItem | null>(null);
 
-  // Detectar si entraron escaneando un QR con ?guia=<id>
+  const actualizarGuiaParam = (guiaId: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (guiaId) {
+      next.set('guia', guiaId);
+    } else {
+      next.delete('guia');
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  // Si llega ?guia=... en la URL, asegurar que el modal se abra
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const guiaParam = params.get('guia');
     if (guiaParam && !isOpen && onOpenFromUrl) {
       onOpenFromUrl();
     }
-  }, [isOpen, onOpenFromUrl]);
+  }, [guiaParam, isOpen, onOpenFromUrl]);
 
+  // Sincronizar initialItem si viene por props
   useEffect(() => {
-    if (isOpen) {
-      setFichaSeleccionada(initialItem ?? null);
+    if (initialItem) {
+      setFichaSeleccionada(initialItem);
       setFotoActivaIdx(0);
-      void fetchItems();
-    } else {
+    }
+  }, [initialItem]);
+
+  // Cargar listado cuando se abre el modal o cuando llega ?guia=...
+  useEffect(() => {
+    if (!isOpen && !guiaParam) {
       setQrItem(null);
-    }
-  }, [isOpen, initialItem]);
-
-  const fetchItems = async () => {
-    setLoading(true);
-    let lista: GuiaItem[] = [];
-
-    if (navigator.onLine) {
-      try {
-        const { data, error } = await supabase
-          .from('guia_util')
-          .select('*')
-          .order('urgencia', { ascending: false })
-          .order('orden', { ascending: true })
-          .order('nombre', { ascending: true });
-
-        if (!error && data) {
-          lista = data as GuiaItem[];
-          setItems(lista);
-          void setCachedData('guia_util_global', data);
-        }
-      } catch (err) {
-        console.warn('Fallo de red en GuiaUtilModal. Cargando desde IndexedDB...', err);
-      }
+      return;
     }
 
-    if (lista.length === 0) {
+    let cancelado = false;
+
+    const cargar = async () => {
+      setLoading(true);
+      let lista: GuiaItem[] = [];
+
+      // 1. Intentar primero con caché local para apertura instantánea
       const gLocal = await getCachedData<GuiaItem[]>('guia_util_global');
-      if (gLocal) {
+      if (!cancelado && gLocal && gLocal.length > 0) {
         lista = gLocal;
         setItems(lista);
+        if (guiaParam && !initialItem) {
+          const encontradaLocal = buscarItemGuia(lista, guiaParam);
+          if (encontradaLocal) {
+            setFichaSeleccionada(encontradaLocal);
+            setFotoActivaIdx(0);
+          }
+        }
       }
-    }
 
-    // Si hay ?guia=<id> en la URL, abrir directamente esa ficha
-    const guiaParam = new URLSearchParams(window.location.search).get('guia');
-    if (guiaParam && lista.length > 0 && !initialItem) {
-      const encontrada = lista.find((i) => i.id === guiaParam);
-      if (encontrada) {
-        setFichaSeleccionada(encontrada);
-        setFotoActivaIdx(0);
+      // 2. Actualizar desde Supabase si hay conexión
+      if (navigator.onLine) {
+        try {
+          const { data, error } = await supabase
+            .from('guia_util')
+            .select('*')
+            .order('urgencia', { ascending: false })
+            .order('orden', { ascending: true })
+            .order('nombre', { ascending: true });
+
+          if (!cancelado && !error && data) {
+            lista = data as GuiaItem[];
+            setItems(lista);
+            void setCachedData('guia_util_global', data);
+          }
+        } catch (err) {
+          console.warn('Fallo de red en GuiaUtilModal. Usando caché local...', err);
+        }
       }
-    }
 
-    setLoading(false);
-  };
+      // 3. Resolver la ficha pedida por ?guia= con la lista definitiva
+      if (!cancelado && guiaParam && lista.length > 0 && !initialItem) {
+        const encontrada = buscarItemGuia(lista, guiaParam);
+        if (encontrada) {
+          setFichaSeleccionada(encontrada);
+          setFotoActivaIdx(0);
+        }
+      }
+
+      if (!cancelado) {
+        setLoading(false);
+      }
+    };
+
+    void cargar();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [isOpen, guiaParam, initialItem]);
 
   const handleCerrarTodo = () => {
-    syncUrlGuiaParam(null);
+    actualizarGuiaParam(null);
     setFichaSeleccionada(null);
     setQrItem(null);
     onClose();
   };
 
-  if (!isOpen) return null;
+  if (!isOpen && !guiaParam) return null;
 
   const categoriasBase = [
     'Emergencias',
@@ -178,7 +216,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
     'Iglesias y Culto',
   ];
 
-  // Incluye cualquier categoría extra que exista en la base de datos
   const categoriasExtras = Array.from(
     new Set(items.map((i) => i.categoria).filter((c) => c && !categoriasBase.includes(c)))
   );
@@ -226,13 +263,27 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
   const abrirFicha = (item: GuiaItem) => {
     setFichaSeleccionada(item);
     setFotoActivaIdx(0);
-    syncUrlGuiaParam(item.id);
+    actualizarGuiaParam(item.id);
   };
 
   const volverALista = () => {
     setFichaSeleccionada(null);
-    syncUrlGuiaParam(null);
+    actualizarGuiaParam(null);
   };
+
+  // Mientras carga desde QR (?guia=...) y todavía no se resolvió la ficha, mostrar loader directo
+  if (guiaParam && !fichaSeleccionada && loading) {
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div className="bg-white dark:bg-gray-800 rounded-3xl p-8 flex flex-col items-center gap-3 shadow-2xl border border-gray-200 dark:border-gray-700">
+          <Loader2 className="w-8 h-8 animate-spin text-sky-600" />
+          <p className="text-sm font-bold text-gray-800 dark:text-gray-100">
+            Abriendo ficha de Guía Útil...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   // RENDER DE FICHA DETALLADA DEL LUGAR
   if (fichaSeleccionada) {
@@ -283,7 +334,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
 
             {/* CONTENIDO FICHA */}
             <div className="p-5 overflow-y-auto flex-1 space-y-5">
-              {/* GALERÍA DE FOTOS (HASTA 5) */}
               {fotos.length > 0 && (
                 <div className="space-y-2.5">
                   <div className="relative w-full h-60 sm:h-72 rounded-2xl overflow-hidden bg-gray-100 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
@@ -347,7 +397,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
                 </div>
               )}
 
-              {/* DATOS PRINCIPALES */}
               <div className="space-y-2.5">
                 <div className="flex items-center gap-2 flex-wrap">
                   {getCategoriaIcon(fichaSeleccionada.categoria)}
@@ -391,7 +440,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
                 )}
               </div>
 
-              {/* BOTONES DE ACCIÓN DIRECTA */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-gray-200 dark:border-gray-700">
                 {waUrl && (
                   <a
@@ -435,7 +483,7 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
             isOpen={Boolean(qrItem)}
             onClose={() => setQrItem(null)}
             nombre={qrItem.nombre}
-            slug={toSlug(qrItem.nombre)}
+            slug={slugLimpio(qrItem.nombre) || 'guia-util'}
             subtitulo={`Guía Útil · ${qrItem.categoria}`}
             urlFicha={getGuiaUrl(qrItem.id)}
             tituloModal="Cartel QR — Guía Útil"
@@ -449,7 +497,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
         <div className="bg-white dark:bg-gray-800 rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-          {/* HEADER */}
           <div className="bg-gradient-to-r from-sky-600 to-blue-700 p-5 text-white flex justify-between items-center shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-md">
@@ -468,7 +515,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
             </button>
           </div>
 
-          {/* SELECTOR DE RUBRO + FILTRO 24 HS */}
           <div className="px-5 py-3 bg-gray-50 dark:bg-gray-900/60 border-b border-gray-200 dark:border-gray-700 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
             <div className="flex items-center gap-2 flex-1 min-w-[200px]">
               <label
@@ -508,7 +554,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
             </button>
           </div>
 
-          {/* LISTADO */}
           <div className="p-5 overflow-y-auto flex-1 space-y-3">
             {loading ? (
               <div className="py-12 flex justify-center text-sky-600">
@@ -660,7 +705,7 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
           isOpen={Boolean(qrItem)}
           onClose={() => setQrItem(null)}
           nombre={qrItem.nombre}
-          slug={toSlug(qrItem.nombre)}
+          slug={slugLimpio(qrItem.nombre) || 'guia-util'}
           subtitulo={`Guía Útil · ${qrItem.categoria}`}
           urlFicha={getGuiaUrl(qrItem.id)}
           tituloModal="Cartel QR — Guía Útil"

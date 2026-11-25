@@ -3,6 +3,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { supabase } from '@/lib/supabase';
 import { CartelQrModal } from '@/components/CartelQrModal';
+import { DOMINIO_QR, slugLimpio } from '@/lib/rutasQr';
 import {
   X,
   Plus,
@@ -51,14 +52,6 @@ interface AdminGuiaUtilModalProps {
 const NOGOYA_CENTER: [number, number] = [-32.3935, -59.7892];
 const STORAGE_BUCKET = 'comercios';
 const MAX_FOTOS = 5;
-
-const toSlug = (texto: string) =>
-  texto
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '') || 'guia-util';
 
 export const CATEGORIAS_GUIA_UTIL = [
   'Emergencias',
@@ -833,9 +826,9 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
           isOpen={Boolean(qrItem)}
           onClose={() => setQrItem(null)}
           nombre={qrItem.nombre}
-          slug={toSlug(qrItem.nombre)}
+          slug={slugLimpio(qrItem.nombre) || 'guia-util'}
           subtitulo={`Guía Útil · ${qrItem.categoria}`}
-          urlFicha={`${window.location.origin}/?guia=${encodeURIComponent(qrItem.id)}`}
+          urlFicha={`${DOMINIO_QR}/guia/${encodeURIComponent(qrItem.id)}`}
           tituloModal="Cartel QR — Guía Útil"
         />
       )}

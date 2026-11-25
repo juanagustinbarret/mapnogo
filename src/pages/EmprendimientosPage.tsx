@@ -9,6 +9,7 @@ import { COLUMNAS_LISTADO_COMERCIO } from '@/lib/columnasPublicas';
 import { evaluarEstadoHorario } from '@/lib/scheduleEvaluator';
 import { InsigniaRubro } from '@/components/InsigniaRubro';
 import { CartelQrModal } from '@/components/CartelQrModal';
+import { DOMINIO_QR, slugLimpio } from '@/lib/rutasQr';
 import { buildWhatsAppUrl, normalizeWhatsAppNumber } from '@/lib/whatsapp';
 import { CONTACTO } from '@/lib/contacto';
 import { TARIFAS_PLANES } from '@/lib/planes';
@@ -143,6 +144,10 @@ export const EmprendimientosPage: React.FC = () => {
       TARIFAS_PLANES.emprendimiento.mensual
     )}/mes o ${formatCurrency(TARIFAS_PLANES.emprendimiento.anual)}/año).`
   );
+
+  const slugEmpQr = empQrSeleccionado
+    ? slugLimpio(empQrSeleccionado.slug) || empQrSeleccionado.slug
+    : '';
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 animate-in fade-in duration-300">
@@ -369,11 +374,11 @@ export const EmprendimientosPage: React.FC = () => {
         isOpen={Boolean(empQrSeleccionado)}
         onClose={() => setEmpQrSeleccionado(null)}
         nombre={empQrSeleccionado?.nombre || ''}
-        slug={empQrSeleccionado?.slug || ''}
+        slug={slugEmpQr}
         subtitulo={empQrSeleccionado?.rubro?.nombre || 'Emprendimiento Local'}
         urlFicha={
           empQrSeleccionado
-            ? `${window.location.origin}/comercio/${empQrSeleccionado.slug}`
+            ? `${DOMINIO_QR}/comercio/${slugEmpQr}`
             : ''
         }
         tituloModal="Cartel QR del Emprendimiento"

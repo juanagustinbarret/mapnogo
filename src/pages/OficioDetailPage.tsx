@@ -5,6 +5,7 @@ import { useParams, Link } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { Oficio, ResenaOficio } from '@/types/database.types';
 import { buildWhatsAppUrl, normalizeWhatsAppNumber } from '@/lib/whatsapp';
+import { DOMINIO_QR, elegirPorSlugLimpio, patronSlugLimpio, slugLimpio } from '@/lib/rutasQr';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -295,13 +296,27 @@ export const OficioDetailPage: React.FC = () => {
     if (!slug) return;
     const cargar = async () => {
       setLoading(true);
-      const { data } = await supabase
+      let { data } = await supabase
         .from('oficios')
         .select('*')
         .eq('slug', slug)
         .eq('aprobado', true)
         .eq('habilitado_admin', true)
         .maybeSingle();
+
+      if (!data) {
+        const limpio = slugLimpio(slug);
+        if (limpio) {
+          const { data: candidatos } = await supabase
+            .from('oficios')
+            .select('*')
+            .eq('aprobado', true)
+            .eq('habilitado_admin', true)
+            .ilike('slug', patronSlugLimpio(limpio))
+            .limit(20);
+          data = elegirPorSlugLimpio(candidatos as Oficio[] | null, limpio);
+        }
+      }
 
       if (data) {
         const ofi = data as Oficio;
@@ -319,21 +334,25 @@ export const OficioDetailPage: React.FC = () => {
     void cargar();
   }, [slug]);
 
+  const slugOficioUrl = oficio ? slugLimpio(oficio.slug) || oficio.slug : '';
+  const urlPublicaOficio = oficio
+    ? `${DOMINIO_QR}/oficio/${slugOficioUrl}`
+    : `${DOMINIO_QR}${window.location.pathname}`;
+
   const compartirFicha = async () => {
-    const url = window.location.href;
     if (navigator.share && oficio) {
       try {
         await navigator.share({
           title: `${oficio.nombre} - ${oficio.oficio_rubro} en NOGOYORK`,
           text: oficio.descripcion_corta,
-          url,
+          url: urlPublicaOficio,
         });
         return;
       } catch {
         // Fallback a portapapeles
       }
     }
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(urlPublicaOficio);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
   };
@@ -342,7 +361,7 @@ export const OficioDetailPage: React.FC = () => {
     if (!oficio || descargandoQr) return;
     setDescargandoQr(true);
     try {
-      await generarCartelQrNogoyork(oficio.nombre, oficio.slug, window.location.href);
+      await generarCartelQrNogoyork(oficio.nombre, slugOficioUrl, urlPublicaOficio);
     } catch (err) {
       console.error('Error al generar el cartel QR:', err);
       alert('No se pudo generar el cartel QR. Probá nuevamente.');
@@ -412,8 +431,9 @@ export const OficioDetailPage: React.FC = () => {
       ? (resenas.reduce((acc, r) => acc + r.puntaje, 0) / resenas.length).toFixed(1)
       : null;
 
-  const currentUrl = window.location.href;
-  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(currentUrl)}`;
+  const qrApiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(
+    urlPublicaOficio
+  )}`;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300">

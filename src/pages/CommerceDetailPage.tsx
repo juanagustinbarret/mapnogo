@@ -45,7 +45,7 @@ import { COLUMNAS_FICHA_COMERCIO } from '@/lib/columnasPublicas';
 import { normalizeWhatsAppNumber, buildWhatsAppUrl } from '@/lib/whatsapp';
 import { hoyArgentina, textoVencimiento } from '@/lib/fechasArgentina';
 import { tieneCoordenadasPropias } from '@/lib/ubicacionComercios';
-import { elegirPorSlugLimpio, patronSlugLimpio, slugLimpio } from '@/lib/rutasQr';
+import { DOMINIO_QR, elegirPorSlugLimpio, patronSlugLimpio, slugLimpio } from '@/lib/rutasQr';
 import {
   COLUMNAS_RESENA,
   LARGO_COMENTARIO,
@@ -414,14 +414,17 @@ export const CommerceDetailPage: React.FC = () => {
   };
 
   const handleCompartir = () => {
+    const urlPublica = comercio
+      ? `${DOMINIO_QR}/comercio/${slugLimpio(comercio.slug) || comercio.slug}`
+      : window.location.href;
     if (navigator.share) {
       navigator.share({
         title: comercio?.nombre,
         text: `Mirá la ficha de ${comercio?.nombre} en NOGOYORK`,
-        url: window.location.href,
+        url: urlPublica,
       }).catch(() => {});
     } else {
-      navigator.clipboard.writeText(window.location.href);
+      navigator.clipboard.writeText(urlPublica);
       alert('Enlace copiado al portapapeles');
     }
   };
@@ -549,6 +552,7 @@ export const CommerceDetailPage: React.FC = () => {
   const puntajePropio = calcularPuntaje(resenas.map((r) => r.estrellas));
   const promedioEstrellas = textoPuntaje(puntajePropio.puntaje, puntajePropio.total);
   const yaOpino = yaReseno(comercio.id);
+  const slugComercioUrl = slugLimpio(comercio.slug) || comercio.slug;
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-8 space-y-6 print:p-0 print:m-0 print:max-w-none print:space-y-4">
@@ -1263,13 +1267,13 @@ export const CommerceDetailPage: React.FC = () => {
         isOpen={modalQrOpen}
         onClose={() => setModalQrOpen(false)}
         nombre={comercio.nombre}
-        slug={comercio.slug}
+        slug={slugComercioUrl}
         subtitulo={
           esEmprendimiento
             ? `${comercio.rubro?.nombre || 'Emprendimiento'} · Emprendimiento`
             : comercio.rubro?.nombre || 'Comercio Local'
         }
-        urlFicha={window.location.href}
+        urlFicha={`${DOMINIO_QR}/comercio/${slugComercioUrl}`}
         tituloModal={esEmprendimiento ? 'Cartel QR del Emprendimiento' : 'Cartel QR del Comercio'}
       />
 
