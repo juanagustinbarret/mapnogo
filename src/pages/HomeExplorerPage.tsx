@@ -48,6 +48,8 @@ import {
   X,
   Rocket,
   Stethoscope,
+  Shield,
+  Flame,
 } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { evaluarEstadoHorario } from '@/lib/scheduleEvaluator';
@@ -69,6 +71,8 @@ import { filtrarComerciosMapa, esNuevo, DIAS_NUEVO, PUNTAJE_MINIMO, RESENAS_MINI
 type ComercioListado = Comercio & {
   es_emprendimiento?: boolean | null;
 };
+
+type FiltroGuiaRapido = 'todos' | 'policia' | 'salud' | 'bomberos';
 
 function calcularDistanciaKm(lat1: number, lon1: number, lat2: number, lon2: number) {
   const R = 6371;
@@ -144,6 +148,7 @@ export const HomeExplorerPage: React.FC = () => {
   const [soloLavaderos, setSoloLavaderos] = useState(false);
   const [soloClinicas, setSoloClinicas] = useState(false);
   const [soloGuiaUtil, setSoloGuiaUtil] = useState(false);
+  const [filtroGuiaRapido, setFiltroGuiaRapido] = useState<FiltroGuiaRapido>('todos');
   const [momentoComida, setMomentoComida] = useState<'desayuno_merienda' | 'almuerzo_cena' | null>(null);
   const [filtroDietario, setFiltroDietario] = useState<'sin_tacc' | 'vegano' | 'vegetariano' | null>(null);
 
@@ -213,6 +218,7 @@ export const HomeExplorerPage: React.FC = () => {
           supabase
             .from('guia_util')
             .select('*')
+            .neq('visible', false)
             .order('urgencia', { ascending: false })
             .order('orden', { ascending: true })
             .order('nombre', { ascending: true }),
@@ -402,6 +408,17 @@ export const HomeExplorerPage: React.FC = () => {
     if (valor !== null && !userLocation && !loadingLoc) solicitarUbicacion();
   };
 
+  const toggleFiltroGuiaRapido = (tipo: Exclude<FiltroGuiaRapido, 'todos'>) => {
+    const siguiente = filtroGuiaRapido === tipo ? 'todos' : tipo;
+    setFiltroGuiaRapido(siguiente);
+    if (siguiente !== 'todos') {
+      setCapaMapa('guia_util');
+      setSoloEmprendimientos(false);
+    } else if (!soloGuiaUtil && capaMapa === 'guia_util') {
+      setCapaMapa('todos');
+    }
+  };
+
   const rubrosEnUso = rubros.filter(
     (r) => r.id === selectedRubro || comercios.some((c) => c.rubro_id === r.id),
   );
@@ -416,6 +433,7 @@ export const HomeExplorerPage: React.FC = () => {
     soloEstacionesServicio,
     soloClinicas,
     soloGuiaUtil,
+    filtroGuiaRapido !== 'todos',
     momentoComida !== null,
     filtroDietario !== null,
     medioPago !== '',
@@ -432,6 +450,7 @@ export const HomeExplorerPage: React.FC = () => {
     setSoloEstacionesServicio(false);
     setSoloClinicas(false);
     setSoloGuiaUtil(false);
+    setFiltroGuiaRapido('todos');
     if (capaMapa === 'guia_util') setCapaMapa('todos');
     setMomentoComida(null);
     setFiltroDietario(null);
@@ -595,7 +614,7 @@ export const HomeExplorerPage: React.FC = () => {
       }
 
       // 6. Filtro Clínicas, Hospitales y Salud
-      if (soloClinicas) {
+      if (soloClinicas || filtroGuiaRapido === 'salud') {
         const esClinica =
           rubroNombre.includes('clínic') ||
           rubroNombre.includes('clinic') ||
@@ -663,7 +682,10 @@ export const HomeExplorerPage: React.FC = () => {
   const searchLower = search.trim().toLowerCase();
 
   const oficiosFiltradosMapa =
-    !soloGuiaUtil && !soloClinicas && (capaMapa === 'todos' || capaMapa === 'oficios')
+    !soloGuiaUtil &&
+    !soloClinicas &&
+    filtroGuiaRapido === 'todos' &&
+    (capaMapa === 'todos' || capaMapa === 'oficios')
       ? oficiosMapa.filter((o) => {
           if (
             searchLower &&
@@ -682,19 +704,45 @@ export const HomeExplorerPage: React.FC = () => {
       : [];
 
   const guiaUtilFiltradaMapa =
-    capaMapa === 'todos' || capaMapa === 'guia_util' || soloGuiaUtil || soloClinicas
+    capaMapa === 'todos' ||
+    capaMapa === 'guia_util' ||
+    soloGuiaUtil ||
+    soloClinicas ||
+    filtroGuiaRapido !== 'todos'
       ? guiaUtilMapa.filter((g) => {
-          if (soloClinicas) {
-            const cat = g.categoria.toLowerCase();
+          const cat = (g.categoria || '').toLowerCase();
+          const nom = (g.nombre || '').toLowerCase();
+
+          if (filtroGuiaRapido === 'policia') {
+            if (!cat.includes('polic') && !nom.includes('polic') && !nom.includes('comisar') && !nom.includes('jefatura')) {
+              return false;
+            }
+          }
+
+          if (filtroGuiaRapido === 'bomberos') {
+            if (!cat.includes('bombero') && !nom.includes('bombero')) {
+              return false;
+            }
+          }
+
+          if (soloClinicas || filtroGuiaRapido === 'salud') {
             if (
               !cat.includes('clínic') &&
               !cat.includes('clinic') &&
               !cat.includes('hospital') &&
-              !cat.includes('salud')
+              !cat.includes('sanatorio') &&
+              !cat.includes('consultorio') &&
+              !cat.includes('salud') &&
+              !nom.includes('hospital') &&
+              !nom.includes('sanatorio') &&
+              !nom.includes('clínica') &&
+              !nom.includes('clinica') &&
+              !nom.includes('caps')
             ) {
               return false;
             }
           }
+
           if (
             searchLower &&
             !g.nombre.toLowerCase().includes(searchLower) &&
@@ -715,8 +763,13 @@ export const HomeExplorerPage: React.FC = () => {
   const comerciosSoloLocales = filteredComercios.filter((c) => !c.es_emprendimiento);
   const emprendimientosFiltrados = filteredComercios.filter((c) => Boolean(c.es_emprendimiento));
 
-  const comerciosParaMapa = soloGuiaUtil
+  const ocultarComerciosPorGuia =
+    soloGuiaUtil || filtroGuiaRapido === 'policia' || filtroGuiaRapido === 'bomberos';
+
+  const comerciosParaMapa = ocultarComerciosPorGuia
     ? []
+    : filtroGuiaRapido === 'salud'
+    ? filteredComercios
     : capaMapa === 'todos'
     ? filteredComercios
     : capaMapa === 'comercios'
@@ -946,7 +999,7 @@ export const HomeExplorerPage: React.FC = () => {
               />
             </div>
 
-            {/* BARRA COMPACTA: SERVICIOS RÁPIDOS + RUBROS + EMPRENDEDORES + FARMACIA + OFICIOS */}
+            {/* BARRA COMPACTA: SERVICIOS RÁPIDOS + RUBROS + EMPRENDEDORES + FARMACIA + POLICÍA + HOSPITAL + BOMBEROS + OFICIOS */}
             <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-gray-100 dark:border-gray-700/60">
               <button
                 type="button"
@@ -989,6 +1042,7 @@ export const HomeExplorerPage: React.FC = () => {
                 onClick={() => {
                   const proximo = !soloEmprendimientos;
                   setSoloEmprendimientos(proximo);
+                  setFiltroGuiaRapido('todos');
                   setCapaMapa(proximo ? 'emprendimientos' : 'todos');
                 }}
                 aria-pressed={soloEmprendimientos}
@@ -1023,6 +1077,48 @@ export const HomeExplorerPage: React.FC = () => {
                 }`}
               >
                 <HeartPulse className="w-3.5 h-3.5" /> Farmacia de Turno
+              </button>
+
+              {/* FILTRO POLICÍA */}
+              <button
+                type="button"
+                onClick={() => toggleFiltroGuiaRapido('policia')}
+                aria-pressed={filtroGuiaRapido === 'policia'}
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                  filtroGuiaRapido === 'policia'
+                    ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-400'
+                    : 'bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50'
+                }`}
+              >
+                <Shield className="w-3.5 h-3.5" /> Policía
+              </button>
+
+              {/* FILTRO HOSPITAL O CLÍNICA */}
+              <button
+                type="button"
+                onClick={() => toggleFiltroGuiaRapido('salud')}
+                aria-pressed={filtroGuiaRapido === 'salud'}
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                  filtroGuiaRapido === 'salud'
+                    ? 'bg-cyan-600 text-white shadow-sm ring-2 ring-cyan-400'
+                    : 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-800 dark:text-cyan-200 border border-cyan-200 dark:border-cyan-800 hover:bg-cyan-100 dark:hover:bg-cyan-900/50'
+                }`}
+              >
+                <Stethoscope className="w-3.5 h-3.5" /> Hospital / Clínica
+              </button>
+
+              {/* FILTRO BOMBEROS */}
+              <button
+                type="button"
+                onClick={() => toggleFiltroGuiaRapido('bomberos')}
+                aria-pressed={filtroGuiaRapido === 'bomberos'}
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                  filtroGuiaRapido === 'bomberos'
+                    ? 'bg-red-600 text-white shadow-sm ring-2 ring-red-400'
+                    : 'bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-800 hover:bg-red-100 dark:hover:bg-red-900/50'
+                }`}
+              >
+                <Flame className="w-3.5 h-3.5" /> Bomberos
               </button>
 
               <Link
@@ -1083,7 +1179,7 @@ export const HomeExplorerPage: React.FC = () => {
                       const proximo = !soloGuiaUtil;
                       setSoloGuiaUtil(proximo);
                       if (proximo) setCapaMapa('guia_util');
-                      else if (capaMapa === 'guia_util') setCapaMapa('todos');
+                      else if (capaMapa === 'guia_util' && filtroGuiaRapido === 'todos') setCapaMapa('todos');
                     }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloGuiaUtil
@@ -1361,7 +1457,10 @@ export const HomeExplorerPage: React.FC = () => {
               const nuevaCapa = chip.id as 'todos' | 'comercios' | 'emprendimientos' | 'oficios' | 'guia_util';
               setCapaMapa(nuevaCapa);
               setSoloEmprendimientos(nuevaCapa === 'emprendimientos');
-              if (nuevaCapa !== 'guia_util') setSoloGuiaUtil(false);
+              if (nuevaCapa !== 'guia_util') {
+                setSoloGuiaUtil(false);
+                setFiltroGuiaRapido('todos');
+              }
             }}
             className={`px-3 py-1 rounded-full text-xs font-bold transition ${
               capaMapa === chip.id
@@ -1418,7 +1517,13 @@ export const HomeExplorerPage: React.FC = () => {
             <div className="text-center py-12 text-gray-500 space-y-2">
               <Store className="w-10 h-10 mx-auto opacity-40" />
               <p className="text-sm font-semibold">
-                {soloGuiaUtil
+                {filtroGuiaRapido === 'policia'
+                  ? 'Mostrando Policía y Comisarías en el mapa'
+                  : filtroGuiaRapido === 'bomberos'
+                  ? 'Mostrando Bomberos Voluntarios en el mapa'
+                  : filtroGuiaRapido === 'salud'
+                  ? 'Mostrando Hospitales y Clínicas en el mapa'
+                  : soloGuiaUtil
                   ? 'Mostrando puntos de Guía Útil en el mapa'
                   : soloEmprendimientos
                   ? 'No se encontraron emprendimientos con esos filtros'
@@ -1440,7 +1545,7 @@ export const HomeExplorerPage: React.FC = () => {
                   ? `No se sumaron comercios con esos filtros en los últimos ${DIAS_NUEVO} días`
                   : 'No se encontraron negocios con esos filtros'}
               </p>
-              {soloGuiaUtil && (
+              {(soloGuiaUtil || filtroGuiaRapido !== 'todos') && (
                 <button
                   type="button"
                   onClick={() => {
