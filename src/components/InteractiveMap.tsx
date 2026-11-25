@@ -11,11 +11,9 @@ import { NOGOYA_CENTER } from '@/lib/distance';
 import { visualDeRubro } from '@/lib/iconosRubro';
 import {
   ICONO_GPS,
-  ICONO_GUIA_IGLESIA,
-  ICONO_GUIA_URGENCIA,
-  ICONO_GUIA_UTIL,
   ICONO_OFICIO,
   iconoDeComercio,
+  iconoDeGuiaUtil,
 } from '@/lib/iconosMapa';
 import { InsigniaRubro } from '@/components/InsigniaRubro';
 import { posicionDeComercio, useGeocodificarComercios } from '@/lib/ubicacionComercios';
@@ -331,17 +329,12 @@ export const InteractiveMap: React.FC<InteractiveMapProps> = ({
         {/* MARCADORES DE GUÍA ÚTIL */}
         {marcadoresGuiaUtil.map((item) => {
           const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${item.latitud},${item.longitud}`;
-          const iconoItem = item.urgencia
-            ? ICONO_GUIA_URGENCIA
-            : item.categoria === 'Iglesias y Culto'
-            ? ICONO_GUIA_IGLESIA
-            : ICONO_GUIA_UTIL;
 
           return (
             <Marker
               key={`guia-${item.id}`}
               position={[item.latitud as number, item.longitud as number]}
-              icon={iconoItem}
+              icon={iconoDeGuiaUtil(item)}
               title={item.nombre}
               riseOnHover
             >

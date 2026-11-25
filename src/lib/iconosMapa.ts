@@ -2,26 +2,28 @@
 //
 // Marcadores del mapa hechos con HTML + SVG (L.divIcon), sin imágenes externas:
 //   - iconoDeComercio(): pin con el color y el ícono del rubro.
-//   - ICONO_OFICIO / ICONO_GUIA_*: pines con la misma forma e íconos Lucide.
+//   - ICONO_OFICIO / iconoDeGuiaUtil(): pines con la misma forma e íconos Lucide.
 //   - ICONO_GPS: punto azul con halo, como el de los navegadores GPS.
 // Los estilos están en src/index.css (clases .ng-pin y .ng-gps).
 
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import L from 'leaflet';
-import { Church, Landmark, Siren, Wrench, type LucideIcon } from 'lucide-react';
+import {
+  Bus,
+  Church,
+  HeartPulse,
+  Hospital,
+  Landmark,
+  Siren,
+  Stethoscope,
+  Wrench,
+  type LucideIcon,
+} from 'lucide-react';
 import type { VisualRubro } from '@/lib/iconosRubro';
-
-// ─── De componente de lucide-react a texto SVG ─────────────────────────────
-// Leaflet necesita el HTML del marcador como texto. Los íconos de lucide-react
-// son componentes que devuelven un <svg> con <path> adentro, así que se pueden
-// convertir a texto recorriendo ese árbol, sin cargar react-dom/server (que
-// sumaría unos 70 KB a la app). Si algún día lucide cambia y esto falla, el
-// marcador muestra un punto blanco en lugar de romper el mapa.
 
 const escapar = (texto: string) =>
   texto.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-// strokeWidth → stroke-width, className → class; viewBox y xmlns quedan igual.
 const nombreDeAtributo = (prop: string) =>
   prop === 'className'
     ? 'class'
@@ -48,8 +50,6 @@ function aTexto(nodo: ReactNode, profundidad = 0): string {
     return `<${type}${atributos}>${aTexto(props.children, profundidad + 1)}</${type}>`;
   }
 
-  // Componentes: lucide usa forwardRef (objeto con .render); por las dudas
-  // también se aceptan componentes función sin hooks.
   const render =
     typeof type === 'function'
       ? (type as (props: Props) => ReactNode)
@@ -73,7 +73,6 @@ export function svgDeIcono(Icono: LucideIcon, opciones: { size: number; color: s
 }
 
 // ─── Pin de mapa unificado ─────────────────────────────────────────────────
-// Forma de gota de 36×46 px con borde blanco; la punta queda en (18, 45).
 const FORMA_PIN =
   'M18 1.5C9.4 1.5 2.5 8.4 2.5 17c0 11.2 13.3 24.6 14.6 25.9a1.3 1.3 0 0 0 1.8 0C20.2 41.6 33.5 28.2 33.5 17 33.5 8.4 26.6 1.5 18 1.5Z';
 
@@ -104,16 +103,37 @@ export function iconoDeComercio(visual: VisualRubro): L.DivIcon {
   return iconoDePin(visual.clave, visual.Icono, visual.color);
 }
 
-// ─── Pines de Oficios y Guía Útil (misma forma y tipografía SVG) ───────────
+// ─── Pines de Oficios y Guía Útil ─────────────────────────────────────────
 export const ICONO_OFICIO = iconoDePin('Oficio', Wrench, '#d97706');
 export const ICONO_GUIA_UTIL = iconoDePin('GuiaUtil', Landmark, '#0284c7');
 export const ICONO_GUIA_URGENCIA = iconoDePin('GuiaUrgencia', Siren, '#e11d48');
+export const ICONO_GUIA_HOSPITAL = iconoDePin('GuiaHospital', Hospital, '#059669');
+export const ICONO_GUIA_CLINICA = iconoDePin('GuiaClinica', Stethoscope, '#0891b2');
+export const ICONO_GUIA_SALUD = iconoDePin('GuiaSalud', HeartPulse, '#10b981');
+export const ICONO_GUIA_TRANSPORTE = iconoDePin('GuiaTransporte', Bus, '#2563eb');
 export const ICONO_GUIA_IGLESIA = iconoDePin('GuiaIglesia', Church, '#7c3aed');
 
+/** Devuelve el pin vectorial adecuado según la categoría de Guía Útil. */
+export function iconoDeGuiaUtil(item: { categoria: string; urgencia?: boolean }): L.DivIcon {
+  if (item.urgencia || item.categoria === 'Emergencias') return ICONO_GUIA_URGENCIA;
+  switch (item.categoria) {
+    case 'Hospitales y Sanatorios':
+      return ICONO_GUIA_HOSPITAL;
+    case 'Clínicas y Consultorios':
+      return ICONO_GUIA_CLINICA;
+    case 'Salud':
+      return ICONO_GUIA_SALUD;
+    case 'Transporte':
+      return ICONO_GUIA_TRANSPORTE;
+    case 'Iglesias y Culto':
+      return ICONO_GUIA_IGLESIA;
+    case 'Trámites y Municipio':
+    default:
+      return ICONO_GUIA_UTIL;
+  }
+}
+
 // ─── Ubicación del usuario (estilo GPS) ───────────────────────────────────
-// El rumbo (hacia dónde va el usuario) se muestra u oculta desde el mapa
-// cambiando la clase ng-gps--con-rumbo y la variable CSS --ng-rumbo, así el
-// ícono no se vuelve a crear en cada actualización y el halo no se corta.
 export const ICONO_GPS = L.divIcon({
   className: 'ng-gps',
   html:
