@@ -4,6 +4,8 @@ import React, { useEffect, useState } from 'react';
 import { PanelMetricas } from '@/components/PanelMetricas';
 import { OpcionesRubros } from '@/components/OpcionesRubros';
 import { AdminNav } from '@/components/AdminNav';
+import { AdminGuiaUtilModal, type GuiaItem } from '@/components/AdminGuiaUtilModal';
+import { CartelQrModal } from '@/components/CartelQrModal';
 import { supabase } from '@/lib/supabase';
 import { Comercio, Rubro } from '@/types/database.types';
 import { formatearCentavos } from '@/lib/formatters';
@@ -40,6 +42,9 @@ import {
   Award,
   Phone,
   Rocket,
+  Info,
+  Clock,
+  QrCode,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -92,6 +97,14 @@ interface OficioAdmin {
 
 const NOGOYA_LAT = -32.3939;
 const NOGOYA_LNG = -59.7881;
+
+const toSlugGuia = (texto: string) =>
+  texto
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'guia-util';
 
 interface SelectorMapaProps {
   latitud: number;
@@ -175,7 +188,9 @@ export const AdminDashboardPage: React.FC = () => {
   const { signOut } = useAuth();
   const navigate = useNavigate();
 
-  const [seccionAdmin, setSeccionAdmin] = useState<'comercios' | 'emprendimientos' | 'oficios'>('comercios');
+  const [seccionAdmin, setSeccionAdmin] = useState<
+    'comercios' | 'emprendimientos' | 'oficios' | 'guia_util'
+  >('comercios');
 
   // ESTADOS COMERCIOS
   const [comercios, setComercios] = useState<ComercioConEmprendimiento[]>([]);
@@ -241,6 +256,15 @@ export const AdminDashboardPage: React.FC = () => {
   const [ofiLatitud, setOfiLatitud] = useState<number>(NOGOYA_LAT);
   const [ofiLongitud, setOfiLongitud] = useState<number>(NOGOYA_LNG);
 
+  // ESTADOS GUÍA ÚTIL (ABM)
+  const [guiaItems, setGuiaItems] = useState<GuiaItem[]>([]);
+  const [loadingGuia, setLoadingGuia] = useState(true);
+  const [busquedaGuia, setBusquedaGuia] = useState('');
+  const [filtroCategoriaGuia, setFiltroCategoriaGuia] = useState('todas');
+  const [modalGuiaAbierto, setModalGuiaAbierto] = useState(false);
+  const [guiaEditando, setGuiaEditando] = useState<GuiaItem | null>(null);
+  const [qrGuiaItem, setQrGuiaItem] = useState<GuiaItem | null>(null);
+
   const fetchComerciosYStats = async () => {
     try {
       const { data, count, error } = await supabase
@@ -277,6 +301,25 @@ export const AdminDashboardPage: React.FC = () => {
       console.error('Error al cargar los oficios:', err);
     } finally {
       setLoadingOficios(false);
+    }
+  };
+
+  const fetchGuiaUtil = async () => {
+    setLoadingGuia(true);
+    try {
+      const { data, error } = await supabase
+        .from('guia_util')
+        .select('*')
+        .order('urgencia', { ascending: false })
+        .order('orden', { ascending: true })
+        .order('nombre', { ascending: true });
+
+      if (error) throw error;
+      setGuiaItems((data ?? []) as GuiaItem[]);
+    } catch (err) {
+      console.error('Error al cargar guía útil:', err);
+    } finally {
+      setLoadingGuia(false);
     }
   };
 
@@ -326,6 +369,7 @@ export const AdminDashboardPage: React.FC = () => {
       await Promise.all([
         fetchComerciosYStats(),
         fetchOficios(),
+        fetchGuiaUtil(),
         cargarRecaudacion(),
       ]);
       if (montado) setLoading(false);
@@ -348,6 +392,13 @@ export const AdminDashboardPage: React.FC = () => {
         { event: '*', schema: 'public', table: 'oficios' },
         () => {
           void fetchOficios();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'guia_util' },
+        () => {
+          void fetchGuiaUtil();
         }
       )
       .on(
@@ -397,6 +448,60 @@ export const AdminDashboardPage: React.FC = () => {
       cancelado = true;
     };
   }, [modalEditar?.id]);
+
+  // HANDLERS GUÍA ÚTIL
+  const abrirNuevaGuiaUtil = () => {
+    setGuiaEditando(null);
+    setModalGuiaAbierto(true);
+  };
+
+  const abrirEditarGuiaUtil = (item: GuiaItem) => {
+    setGuiaEditando(item);
+    setModalGuiaAbierto(true);
+  };
+
+  const handleToggleGuiaVisibilidad = async (item: GuiaItem) => {
+    const esVisibleActual = item.visible !== false;
+    const { error } = await supabase
+      .from('guia_util')
+      .update({ visible: !esVisibleActual })
+      .eq('id', item.id);
+
+    if (error) {
+      alert(`No se pudo cambiar la visibilidad: ${error.message}`);
+      return;
+    }
+
+    await fetchGuiaUtil();
+  };
+
+  const handleToggleGuia24hs = async (item: GuiaItem) => {
+    const { error } = await supabase
+      .from('guia_util')
+      .update({ es_24hs: !item.es_24hs })
+      .eq('id', item.id);
+
+    if (error) {
+      alert(`No se pudo actualizar el estado 24hs: ${error.message}`);
+      return;
+    }
+
+    await fetchGuiaUtil();
+  };
+
+  const handleEliminarGuiaUtil = async (id: string, nombre: string) => {
+    if (!confirm(`¿Estás seguro de eliminar "${nombre}" de la Guía Útil?`)) return;
+
+    const { error } = await supabase.from('guia_util').delete().eq('id', id);
+
+    if (error) {
+      alert(`Error al eliminar el ítem: ${error.message}`);
+      return;
+    }
+
+    alert(`"${nombre}" eliminado con éxito.`);
+    await fetchGuiaUtil();
+  };
 
   // HANDLERS COMERCIOS
   const handleExportarPDFComercio = async (comercio: ComercioConEmprendimiento) => {
@@ -902,6 +1007,27 @@ export const AdminDashboardPage: React.FC = () => {
       o.zona_cobertura?.toLowerCase().includes(busquedaOficios.toLowerCase())
   );
 
+  const categoriasGuiaDisponibles = Array.from(
+    new Set(guiaItems.map((i) => i.categoria).filter(Boolean))
+  );
+
+  const guiaFiltrada = guiaItems.filter((item) => {
+    if (filtroCategoriaGuia !== 'todas' && item.categoria !== filtroCategoriaGuia) {
+      return false;
+    }
+    const q = busquedaGuia.toLowerCase();
+    if (!q) return true;
+    return (
+      item.nombre.toLowerCase().includes(q) ||
+      item.categoria.toLowerCase().includes(q) ||
+      item.direccion.toLowerCase().includes(q) ||
+      (item.telefono || '').toLowerCase().includes(q) ||
+      (item.whatsapp || '').toLowerCase().includes(q)
+    );
+  });
+
+  const totalGuia24hs = guiaItems.filter((i) => Boolean(i.es_24hs || i.urgencia)).length;
+
   const farmaciasDisponibles = comercios.filter(
     (c) =>
       c.nombre.toLowerCase().includes('farmacia') ||
@@ -919,7 +1045,7 @@ export const AdminDashboardPage: React.FC = () => {
               Panel Administrador Central
             </h1>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Gestión de comercios, emprendimientos, oficios, métricas, cobranzas y publicaciones.
+              Gestión de comercios, emprendimientos, oficios, guía útil, métricas y cobranzas.
             </p>
           </div>
 
@@ -981,10 +1107,15 @@ export const AdminDashboardPage: React.FC = () => {
 
         <div className="bg-white dark:bg-gray-800 p-5 rounded-2xl border dark:border-gray-700 flex items-center justify-between">
           <div>
-            <p className="text-xs font-semibold text-gray-500 uppercase">Ciudad</p>
-            <p className="text-2xl font-bold mt-1">Nogoyá</p>
+            <p className="text-xs font-semibold text-gray-500 uppercase">Guía Útil</p>
+            <p className="text-3xl font-bold text-sky-600 mt-1">{guiaItems.length}</p>
+            {totalGuia24hs > 0 && (
+              <p className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-0.5">
+                {totalGuia24hs} de urgencia / 24hs
+              </p>
+            )}
           </div>
-          <MapPin className="w-7 h-7 text-purple-600" />
+          <Info className="w-7 h-7 text-sky-600" />
         </div>
       </div>
 
@@ -1102,7 +1233,7 @@ export const AdminDashboardPage: React.FC = () => {
         <PanelMetricas comercioId={selectedMetricaOption === 'global' ? undefined : selectedMetricaOption} />
       </div>
 
-      {/* PESTAÑAS: COMERCIOS vs EMPRENDIMIENTOS vs OFICIOS */}
+      {/* PESTAÑAS: COMERCIOS vs EMPRENDIMIENTOS vs OFICIOS vs GUÍA ÚTIL */}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
@@ -1139,10 +1270,207 @@ export const AdminDashboardPage: React.FC = () => {
         >
           <Wrench className="w-4 h-4" /> Oficios y Servicios ({oficios.length})
         </button>
+
+        <button
+          type="button"
+          onClick={() => setSeccionAdmin('guia_util')}
+          className={`px-5 py-3 rounded-2xl text-xs font-extrabold inline-flex items-center gap-2 transition cursor-pointer ${
+            seccionAdmin === 'guia_util'
+              ? 'bg-sky-600 text-white shadow-sm'
+              : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:bg-gray-50'
+          }`}
+        >
+          <Info className="w-4 h-4" /> Guía Útil ({guiaItems.length})
+        </button>
       </div>
 
-      {/* VISTA PESTAÑA: OFICIOS */}
-      {seccionAdmin === 'oficios' ? (
+      {/* VISTA PESTAÑA: GUÍA ÚTIL */}
+      {seccionAdmin === 'guia_util' ? (
+        <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-4 sm:p-6 space-y-5">
+          <div className="flex flex-col lg:flex-row justify-between gap-4 lg:items-center">
+            <div>
+              <h2 className="text-lg font-bold flex items-center gap-2">
+                <Info className="w-5 h-5 text-sky-600" />
+                Guía Útil y Urgencias de Nogoyá ({guiaItems.length})
+              </h2>
+              <p className="text-xs text-gray-500 mt-1">
+                Administrá teléfonos útiles, policía, bomberos, hospitales, remises, estaciones y lugares 24hs.
+              </p>
+            </div>
+
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+              <div className="relative w-full sm:w-64">
+                <Search className="absolute left-3 top-2.5 w-4 h-4 text-gray-400" />
+                <input
+                  value={busquedaGuia}
+                  onChange={(e) => setBusquedaGuia(e.target.value)}
+                  placeholder="Buscar nombre, teléfono o dirección..."
+                  className={`${campoClase} pl-9`}
+                />
+              </div>
+
+              <select
+                aria-label="Filtrar Guía Útil por categoría"
+                value={filtroCategoriaGuia}
+                onChange={(e) => setFiltroCategoriaGuia(e.target.value)}
+                className={`${campoClase} sm:w-52 font-semibold`}
+              >
+                <option value="todas">Todas las categorías ({guiaItems.length})</option>
+                {categoriasGuiaDisponibles.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat} ({guiaItems.filter((i) => i.categoria === cat).length})
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={abrirNuevaGuiaUtil}
+                className="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 shadow-sm cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" /> Nuevo Ítem
+              </button>
+            </div>
+          </div>
+
+          {loadingGuia ? (
+            <div className="p-12 text-center text-gray-500">
+              Cargando Guía Útil...
+            </div>
+          ) : guiaFiltrada.length === 0 ? (
+            <div className="p-10 text-center text-gray-500">
+              No se encontraron elementos en la Guía Útil. Tocá <strong>"Nuevo Ítem"</strong> para agregar uno.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {guiaFiltrada.map((item) => {
+                const esVisible = item.visible !== false;
+                return (
+                  <div
+                    key={item.id}
+                    className="p-4 rounded-2xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/60 text-sky-800 dark:text-sky-300 text-[11px] font-extrabold uppercase">
+                          {item.categoria}
+                        </span>
+                        {item.urgencia && (
+                          <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
+                            <Siren className="w-3 h-3" /> Urgencia
+                          </span>
+                        )}
+                        {item.es_24hs && (
+                          <span className="px-2 py-0.5 rounded-md bg-emerald-600 text-white text-[11px] font-extrabold inline-flex items-center gap-1">
+                            <Clock className="w-3 h-3" /> 24hs
+                          </span>
+                        )}
+                        <span className="text-[11px] text-gray-400 font-semibold">
+                          Orden: #{item.orden}
+                        </span>
+                      </div>
+
+                      <h3 className="font-bold text-gray-900 dark:text-white">
+                        {item.nombre}
+                      </h3>
+
+                      <p className="text-xs text-gray-500 mt-1 flex flex-wrap items-center gap-3">
+                        {item.telefono && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-gray-700 dark:text-gray-300">
+                            <Phone className="w-3.5 h-3.5 text-sky-600" /> {item.telefono}
+                          </span>
+                        )}
+                        {item.whatsapp && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-400">
+                            WhatsApp: {item.whatsapp}
+                          </span>
+                        )}
+                        {item.direccion && <span>· {item.direccion}</span>}
+                        {item.latitud != null && item.longitud != null && (
+                          <span className="text-sky-600 font-semibold inline-flex items-center gap-1">
+                            <MapPin className="w-3.5 h-3.5" /> Con pin
+                          </span>
+                        )}
+                      </p>
+
+                      <div className="flex flex-wrap gap-2 mt-2">
+                        <span className={`px-2 py-1 rounded-lg text-xs font-bold ${esVisible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                          {esVisible ? 'Visible' : 'Oculto'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleGuiaVisibilidad(item)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                          esVisible ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                        }`}
+                      >
+                        {esVisible ? (
+                          <><CheckCircle className="w-4 h-4" /> Visible</>
+                        ) : (
+                          <><XCircle className="w-4 h-4" /> Oculto</>
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleGuia24hs(item)}
+                        className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1 cursor-pointer ${
+                          item.es_24hs
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        }`}
+                      >
+                        <Clock className="w-4 h-4" /> 24hs
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setQrGuiaItem(item)}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-100 inline-flex items-center gap-1 cursor-pointer"
+                        aria-label={`Cartel QR de ${item.nombre}`}
+                        title="Ver y descargar cartel QR"
+                      >
+                        <QrCode className="w-4 h-4" /> QR
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => abrirEditarGuiaUtil(item)}
+                        className="px-3 py-2 rounded-xl text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit className="w-4 h-4" /> Editar
+                      </button>
+
+                      <Link
+                        to={`/?guia=${encodeURIComponent(item.id)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-2 rounded-xl text-xs font-bold border dark:border-gray-700 inline-flex items-center gap-1"
+                        title="Abrir ficha pública de esta Guía Útil"
+                      >
+                        <ExternalLink className="w-4 h-4" /> Ver
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleEliminarGuiaUtil(item.id, item.nombre)}
+                        className="px-3 py-2 rounded-xl text-xs font-bold text-red-600 border border-red-200 inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-4 h-4" /> Eliminar
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : seccionAdmin === 'oficios' ? (
+        /* VISTA PESTAÑA: OFICIOS */
         <div className="bg-white dark:bg-gray-800 rounded-2xl border dark:border-gray-700 p-4 sm:p-6 space-y-5">
           <div className="flex flex-col md:flex-row justify-between gap-4 md:items-center">
             <div>
@@ -1431,6 +1759,34 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
         </div>
+      )}
+
+      {/* MODAL DE CREACIÓN / EDICIÓN DE GUÍA ÚTIL */}
+      {modalGuiaAbierto && (
+        <AdminGuiaUtilModal
+          isOpen={modalGuiaAbierto}
+          onClose={() => {
+            setModalGuiaAbierto(false);
+            setGuiaEditando(null);
+          }}
+          initialItem={guiaEditando}
+          onSaved={() => {
+            void fetchGuiaUtil();
+          }}
+        />
+      )}
+
+      {/* MODAL CARTEL QR DE GUÍA ÚTIL */}
+      {qrGuiaItem && (
+        <CartelQrModal
+          isOpen={Boolean(qrGuiaItem)}
+          onClose={() => setQrGuiaItem(null)}
+          nombre={qrGuiaItem.nombre}
+          slug={toSlugGuia(qrGuiaItem.nombre)}
+          subtitulo={`Guía Útil · ${qrGuiaItem.categoria}`}
+          urlFicha={`${window.location.origin}/?guia=${encodeURIComponent(qrGuiaItem.id)}`}
+          tituloModal="Cartel QR — Guía Útil"
+        />
       )}
 
       {/* MODAL DE CREACIÓN / EDICIÓN DE OFICIO */}

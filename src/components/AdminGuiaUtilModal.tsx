@@ -23,7 +23,7 @@ import {
   QrCode,
 } from 'lucide-react';
 
-interface GuiaItem {
+export interface GuiaItem {
   id: string;
   nombre: string;
   categoria: string;
@@ -34,6 +34,7 @@ interface GuiaItem {
   fotos?: string[] | null;
   urgencia: boolean;
   es_24hs?: boolean;
+  visible?: boolean;
   horarios?: string | null;
   orden: number;
   latitud?: number | null;
@@ -43,6 +44,8 @@ interface GuiaItem {
 interface AdminGuiaUtilModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialItem?: GuiaItem | null;
+  onSaved?: () => void;
 }
 
 const NOGOYA_CENTER: [number, number] = [-32.3935, -59.7892];
@@ -71,7 +74,12 @@ export const CATEGORIAS_GUIA_UTIL = [
   'Iglesias y Culto',
 ] as const;
 
-export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, onClose }) => {
+export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
+  isOpen,
+  onClose,
+  initialItem = null,
+  onSaved,
+}) => {
   const [items, setItems] = useState<GuiaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -91,23 +99,64 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
   const [fotos, setFotos] = useState<string[]>([]);
   const [es24hs, setEs24hs] = useState(false);
   const [urgencia, setUrgencia] = useState(false);
+  const [visible, setVisible] = useState(true);
   const [latitud, setLatitud] = useState<number | null>(null);
   const [longitud, setLongitud] = useState<number | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
 
   // Refs de Leaflet para el mini-mapa arrastrable
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
 
+  const cargarItemEnFormulario = (item: GuiaItem) => {
+    setEditId(item.id);
+    setNombre(item.nombre);
+    setCategoria(item.categoria);
+    setTelefono(item.telefono || '');
+    setWhatsapp(item.whatsapp || '');
+    setDireccion(item.direccion || '');
+    setHorarios(item.horarios || '');
+    setDescripcion(item.descripcion || '');
+    setFotos(Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS) : []);
+    setEs24hs(Boolean(item.es_24hs));
+    setUrgencia(Boolean(item.urgencia));
+    setVisible(item.visible !== false);
+    setLatitud(item.latitud ?? null);
+    setLongitud(item.longitud ?? null);
+  };
+
+  const resetForm = () => {
+    setEditId(null);
+    setNombre('');
+    setCategoria('Emergencias');
+    setTelefono('');
+    setWhatsapp('');
+    setDireccion('');
+    setHorarios('');
+    setDescripcion('');
+    setFotos([]);
+    setEs24hs(false);
+    setUrgencia(false);
+    setVisible(true);
+    setLatitud(null);
+    setLongitud(null);
+  };
+
   useEffect(() => {
     if (isOpen) {
-      fetchItems();
+      if (initialItem) {
+        cargarItemEnFormulario(initialItem);
+      } else {
+        resetForm();
+      }
+      void fetchItems();
     } else {
       setQrItem(null);
     }
-  }, [isOpen]);
+  }, [isOpen, initialItem]);
 
   // Inicializar mapa Leaflet cuando abre el modal
   useEffect(() => {
@@ -116,12 +165,12 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
     const timer = setTimeout(() => {
       if (!mapContainerRef.current || mapInstanceRef.current) return;
 
-      const initialLat = latitud ?? NOGOYA_CENTER[0];
-      const initialLng = longitud ?? NOGOYA_CENTER[1];
+      const initialLat = initialItem?.latitud ?? latitud ?? NOGOYA_CENTER[0];
+      const initialLng = initialItem?.longitud ?? longitud ?? NOGOYA_CENTER[1];
 
       const map = L.map(mapContainerRef.current, {
         center: [initialLat, initialLng],
-        zoom: 15,
+        zoom: initialItem?.latitud != null ? 16 : 15,
       });
 
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -185,41 +234,14 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
       .order('nombre', { ascending: true });
 
     if (!error && data) {
-      setItems(data);
+      setItems(data as GuiaItem[]);
     }
     setLoading(false);
   };
 
-  const resetForm = () => {
-    setEditId(null);
-    setNombre('');
-    setCategoria('Emergencias');
-    setTelefono('');
-    setWhatsapp('');
-    setDireccion('');
-    setHorarios('');
-    setDescripcion('');
-    setFotos([]);
-    setEs24hs(false);
-    setUrgencia(false);
-    setLatitud(null);
-    setLongitud(null);
-  };
-
   const handleEdit = (item: GuiaItem) => {
-    setEditId(item.id);
-    setNombre(item.nombre);
-    setCategoria(item.categoria);
-    setTelefono(item.telefono);
-    setWhatsapp(item.whatsapp || '');
-    setDireccion(item.direccion);
-    setHorarios(item.horarios || '');
-    setDescripcion(item.descripcion || '');
-    setFotos(Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS) : []);
-    setEs24hs(Boolean(item.es_24hs));
-    setUrgencia(item.urgencia);
-    setLatitud(item.latitud ?? null);
-    setLongitud(item.longitud ?? null);
+    cargarItemEnFormulario(item);
+    formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleToggle24hs = (checked: boolean) => {
@@ -321,6 +343,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
         fotos: fotos.slice(0, MAX_FOTOS),
         es_24hs: es24hs,
         urgencia,
+        visible,
         latitud,
         longitud,
       };
@@ -333,10 +356,19 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
         if (error) throw error;
       }
 
-      resetForm();
       await fetchItems();
-    } catch (err) {
-      const mensaje = err instanceof Error ? err.message : 'Verifica la tabla guia_util';
+      onSaved?.();
+
+      if (initialItem) {
+        onClose();
+      } else {
+        resetForm();
+      }
+    } catch (err: unknown) {
+      const mensaje =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Verifica la tabla guia_util';
       alert('Error al guardar: ' + mensaje);
     } finally {
       setSaving(false);
@@ -349,9 +381,14 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
     try {
       const { error } = await supabase.from('guia_util').delete().eq('id', id);
       if (error) throw error;
+      if (editId === id) resetForm();
       await fetchItems();
-    } catch (err) {
-      const mensaje = err instanceof Error ? err.message : 'Error desconocido';
+      onSaved?.();
+    } catch (err: unknown) {
+      const mensaje =
+        err && typeof err === 'object' && 'message' in err
+          ? String((err as { message: unknown }).message)
+          : 'Error desconocido';
       alert('Error al eliminar: ' + mensaje);
     }
   };
@@ -395,7 +432,9 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                 <ShieldAlert className="w-6 h-6 text-white" />
               </div>
               <div>
-                <h3 className="font-extrabold text-lg">Administrar Guía Útil de Nogoyá</h3>
+                <h3 className="font-extrabold text-lg">
+                  {editId ? `Editando: ${nombre || 'Ficha Guía Útil'}` : 'Administrar Guía Útil de Nogoyá'}
+                </h3>
                 <p className="text-xs text-sky-100">Emergencias, policía, bomberos, estaciones, remises, salud y dependencias</p>
               </div>
             </div>
@@ -410,14 +449,18 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
           {/* CONTENIDO */}
           <div className="p-5 overflow-y-auto flex-1 space-y-6">
             {/* FORMULARIO ALTA / EDICIÓN */}
-            <form onSubmit={handleSubmit} className="bg-gray-50 dark:bg-gray-900/60 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-4">
+            <form
+              ref={formRef}
+              onSubmit={handleSubmit}
+              className="bg-gray-50 dark:bg-gray-900/60 p-4 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-4"
+            >
               <div className="flex justify-between items-center">
                 <h4 className="font-bold text-sm text-gray-800 dark:text-white flex items-center gap-1.5">
                   {editId ? <><Edit2 className="w-4 h-4 text-sky-600" /> Editando Registro</> : <><Plus className="w-4 h-4 text-sky-600" /> Agregar Nuevo Contacto Útil</>}
                 </h4>
                 {editId && (
                   <button type="button" onClick={resetForm} className="text-xs text-gray-500 hover:underline">
-                    Cancelar edición
+                    + Cargar nuevo registro
                   </button>
                 )}
               </div>
@@ -594,6 +637,16 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
 
               <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-sky-600 dark:text-sky-400">
+                    <input
+                      type="checkbox"
+                      checked={visible}
+                      onChange={(e) => setVisible(e.target.checked)}
+                      className="rounded border-gray-300 text-sky-600 focus:ring-sky-500"
+                    />
+                    👁️ Visible al público
+                  </label>
+
                   <label className="flex items-center gap-2 cursor-pointer text-xs font-bold text-emerald-600 dark:text-emerald-400">
                     <input
                       type="checkbox"
@@ -621,7 +674,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                   className="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 shadow-md transition disabled:opacity-50"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  {editId ? 'Actualizar' : 'Agregar'}
+                  {editId ? 'Guardar cambios' : 'Agregar'}
                 </button>
               </div>
 
@@ -680,13 +733,22 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                   {items.map((item) => (
                     <div
                       key={item.id}
-                      className="bg-white dark:bg-gray-800 p-3.5 rounded-2xl border border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3 shadow-sm"
+                      className={`bg-white dark:bg-gray-800 p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-sm ${
+                        item.visible === false
+                          ? 'border-red-300 dark:border-red-900/60 opacity-75'
+                          : 'border-gray-200 dark:border-gray-700'
+                      }`}
                     >
                       <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getBadgeColor(item)}`}>
                             {item.categoria}
                           </span>
+                          {item.visible === false && (
+                            <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold">
+                              OCULTO
+                            </span>
+                          )}
                           {item.es_24hs && (
                             <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">
                               24 HS
@@ -741,6 +803,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                           <QrCode className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleEdit(item)}
                           className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl transition"
                           title="Editar"
@@ -748,6 +811,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleDelete(item.id, item.nombre)}
                           className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition"
                           title="Eliminar"
