@@ -37,7 +37,7 @@ export interface GuiaItem extends GuiaUtilItem {
   whatsapp?: string | null;
   descripcion?: string | null;
   fotos?: string[] | null;
-  es_24hs?: boolean;
+  es_24hs?: boolean | string | null;
   horarios?: string | null;
   franjas_horarias?: FranjaHorarioGuia[] | null;
 }
@@ -47,6 +47,14 @@ interface GuiaUtilModalProps {
   onClose: () => void;
   initialItem?: GuiaItem | null;
   onOpenFromUrl?: () => void;
+}
+
+function es24hsActivo(item: GuiaItem): boolean {
+  if (item.es_24hs === true) return true;
+  if (typeof item.es_24hs === 'string' && item.es_24hs.trim().toLowerCase() === 'true') {
+    return true;
+  }
+  return false;
 }
 
 const formatWhatsAppUrl = (rawPhone: string, nombreLugar: string) => {
@@ -218,16 +226,19 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
 
   const itemsFiltrados = items.filter((i) => {
     const matchCat = categoriaActiva === 'Todas' || i.categoria === categoriaActiva;
-    const match24 = !solo24hs || Boolean(i.es_24hs);
-    const matchAbierto = !soloAbiertoAhora || estaAbiertoGuiaAhora(i);
+    const match24 = !solo24hs || es24hsActivo(i);
+    const matchAbierto =
+      !soloAbiertoAhora || estaAbiertoGuiaAhora({ ...i, es_24hs: es24hsActivo(i) });
     return matchCat && match24 && matchAbierto;
   });
 
   const contarPorCategoria = (cat: string) =>
     cat === 'Todas' ? items.length : items.filter((i) => i.categoria === cat).length;
 
-  const total24hs = items.filter((i) => Boolean(i.es_24hs)).length;
-  const totalAbiertosAhora = items.filter((i) => estaAbiertoGuiaAhora(i)).length;
+  const total24hs = items.filter((i) => es24hsActivo(i)).length;
+  const totalAbiertosAhora = items.filter((i) =>
+    estaAbiertoGuiaAhora({ ...i, es_24hs: es24hsActivo(i) })
+  ).length;
 
   const getCategoriaIcon = (cat: string) => {
     switch (cat) {
@@ -282,7 +293,8 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
 
   if (fichaSeleccionada) {
     const fotos = Array.isArray(fichaSeleccionada.fotos) ? fichaSeleccionada.fotos : [];
-    const abiertoFicha = estaAbiertoGuiaAhora(fichaSeleccionada);
+    const fichaEs24 = es24hsActivo(fichaSeleccionada);
+    const abiertoFicha = estaAbiertoGuiaAhora({ ...fichaSeleccionada, es_24hs: fichaEs24 });
     const waUrl = fichaSeleccionada.whatsapp
       ? formatWhatsAppUrl(fichaSeleccionada.whatsapp, fichaSeleccionada.nombre)
       : '';
@@ -396,12 +408,12 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
                   <span className="text-xs font-extrabold uppercase tracking-wider text-sky-600 dark:text-sky-400">
                     {fichaSeleccionada.categoria}
                   </span>
-                  {fichaSeleccionada.es_24hs && (
+                  {fichaEs24 && (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">
                       24 HS
                     </span>
                   )}
-                  {abiertoFicha && !fichaSeleccionada.es_24hs && (
+                  {abiertoFicha && !fichaEs24 && (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
                       ABIERTO AHORA
                     </span>
@@ -581,7 +593,8 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
               itemsFiltrados.map((item) => {
                 const waUrl = item.whatsapp ? formatWhatsAppUrl(item.whatsapp, item.nombre) : '';
                 const fotos = Array.isArray(item.fotos) ? item.fotos : [];
-                const abiertoAhora = estaAbiertoGuiaAhora(item);
+                const itemEs24 = es24hsActivo(item);
+                const abiertoAhora = estaAbiertoGuiaAhora({ ...item, es_24hs: itemEs24 });
 
                 return (
                   <div
@@ -617,12 +630,12 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
                           <span className="text-[11px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
                             {item.categoria}
                           </span>
-                          {item.es_24hs && (
+                          {itemEs24 && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">
                               24 HS
                             </span>
                           )}
-                          {abiertoAhora && !item.es_24hs && (
+                          {abiertoAhora && !itemEs24 && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
                               ABIERTO AHORA
                             </span>

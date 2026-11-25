@@ -27,6 +27,7 @@ import {
   ImagePlus,
   Images,
   QrCode,
+  Copy,
 } from 'lucide-react';
 
 export interface GuiaItem {
@@ -59,6 +60,7 @@ const NOGOYA_CENTER: [number, number] = [-32.3935, -59.7892];
 const STORAGE_BUCKET = 'comercios';
 const MAX_FOTOS = 5;
 const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+const DIAS_LUN_A_VIE = [1, 2, 3, 4, 5];
 
 export const CATEGORIAS_GUIA_UTIL = [
   'Emergencias',
@@ -116,6 +118,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
   const markerRef = useRef<L.Marker | null>(null);
 
   const cargarItemEnFormulario = (item: GuiaItem) => {
+    const franjasItem = Array.isArray(item.franjas_horarias) ? item.franjas_horarias : [];
     setEditId(item.id);
     setNombre(item.nombre);
     setCategoria(item.categoria);
@@ -123,7 +126,11 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     setWhatsapp(item.whatsapp || '');
     setDireccion(item.direccion || '');
     setHorarios(item.horarios || '');
-    setFranjas(Array.isArray(item.franjas_horarias) ? item.franjas_horarias : []);
+    setFranjas(franjasItem);
+    if (franjasItem[0]) {
+      setAperturaNueva(franjasItem[0].apertura.slice(0, 5));
+      setCierreNueva(franjasItem[0].cierre.slice(0, 5));
+    }
     setDescripcion(item.descripcion || '');
     setFotos(Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS) : []);
     setEs24hs(Boolean(item.es_24hs));
@@ -289,21 +296,24 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     sincronizarTextoSiCorresponde(actualizada, false);
   };
 
+  const copiarHorarioALunesAViernes = () => {
+    if (!aperturaNueva || !cierreNueva) return;
+    const sinLunVie = franjas.filter((f) => !DIAS_LUN_A_VIE.includes(Number(f.dia)));
+    const franjasLunVie: FranjaHorarioGuia[] = DIAS_LUN_A_VIE.map((dia) => ({
+      dia,
+      apertura: aperturaNueva,
+      cierre: cierreNueva,
+    }));
+    const actualizada = [...sinLunVie, ...franjasLunVie].sort((a, b) => a.dia - b.dia);
+    setFranjas(actualizada);
+    setEs24hs(false);
+    setHorarios(formatearFranjasLegibles(actualizada, false));
+  };
+
   const quitarFranja = (idx: number) => {
     const actualizada = franjas.filter((_, i) => i !== idx);
     setFranjas(actualizada);
     sincronizarTextoSiCorresponde(actualizada, es24hs);
-  };
-
-  const aplicarPresetLunVieManana = () => {
-    const preset: FranjaHorarioGuia[] = [1, 2, 3, 4, 5].map((dia) => ({
-      dia,
-      apertura: '07:00',
-      cierre: '13:00',
-    }));
-    setFranjas(preset);
-    setEs24hs(false);
-    setHorarios(formatearFranjasLegibles(preset, false));
   };
 
   const handleSubirFotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -615,10 +625,10 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={aplicarPresetLunVieManana}
-                    className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-100 transition"
+                    onClick={copiarHorarioALunesAViernes}
+                    className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-100 inline-flex items-center gap-1 transition"
                   >
-                    Preset Lun–Vie 07:00 a 13:00
+                    <Copy className="w-3 h-3" /> Copiar a Lun–Vie ({aperturaNueva}–{cierreNueva})
                   </button>
                 </div>
 
@@ -691,8 +701,8 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                 ) : (
                   <p className="text-[11px] text-gray-400">
                     {es24hs
-                      ? 'Marcado como 24 hs: siempre figura disponible en "Abierto ahora".'
-                      : 'Sin franjas configuradas: sumá turnos por día o marcá "Atiende 24 hs" para que entre en "Abierto ahora".'}
+                      ? 'Marcado como 24 hs: siempre figura disponible en "Abierto ahora" y en el filtro "24 hs".'
+                      : 'Elegí apertura y cierre y tocá "Copiar a Lun–Vie" si es el mismo horario de lunes a viernes, o sumá franjas por día.'}
                   </p>
                 )}
               </div>
