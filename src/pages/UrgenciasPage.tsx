@@ -360,9 +360,6 @@ export const UrgenciasPage: React.FC = () => {
     <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-6 animate-in fade-in duration-300">
       {/* BANNER URGENCIAS */}
       <div className="bg-gradient-to-r from-red-600 via-rose-600 to-amber-600 rounded-3xl p-5 sm:p-8 text-white shadow-xl space-y-4">
-        <div className="inline-flex items-center gap-1.5 bg-white/20 px-3 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider backdrop-blur-md">
-          <Siren className="w-4 h-4 animate-pulse" /> Atención Inmediata
-        </div>
         <h1 className="text-2xl sm:text-3xl font-black">De Guardia y Urgencias 24hs en Nogoyá</h1>
         <p className="text-xs sm:text-sm text-rose-100 max-w-2xl leading-relaxed">
           Acceso directo en un toque a emergencias públicas, bomberos, policía, hospitales, sanatorios, farmacia de turno, estaciones de servicio, remises y técnicos 24 horas.
