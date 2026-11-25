@@ -11,6 +11,9 @@ import {
   HeartPulse,
   Building2,
   Flame,
+  Fuel,
+  Car,
+  Bus,
   Navigation,
   Loader2,
   Landmark,
@@ -160,16 +163,24 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
 
   if (!isOpen) return null;
 
-  const categorias = [
-    'Todas',
+  const categoriasBase = [
     'Emergencias',
     'Hospitales y Sanatorios',
     'Clínicas y Consultorios',
     'Salud',
-    'Trámites y Municipio',
+    'Estaciones de Servicio',
+    'Remises y Taxis',
     'Transporte',
+    'Trámites y Municipio',
     'Iglesias y Culto',
   ];
+
+  // Incluye cualquier categoría extra que exista en la base de datos
+  const categoriasExtras = Array.from(
+    new Set(items.map((i) => i.categoria).filter((c) => c && !categoriasBase.includes(c)))
+  );
+
+  const categorias = ['Todas', ...categoriasBase, ...categoriasExtras];
 
   const itemsFiltrados = items.filter((i) => {
     const matchCat = categoriaActiva === 'Todas' || i.categoria === categoriaActiva;
@@ -192,6 +203,12 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
         return <Stethoscope className="w-4 h-4 text-teal-500" />;
       case 'Salud':
         return <HeartPulse className="w-4 h-4 text-emerald-500" />;
+      case 'Estaciones de Servicio':
+        return <Fuel className="w-4 h-4 text-amber-500" />;
+      case 'Remises y Taxis':
+        return <Car className="w-4 h-4 text-indigo-500" />;
+      case 'Transporte':
+        return <Bus className="w-4 h-4 text-blue-500" />;
       case 'Iglesias y Culto':
         return <Landmark className="w-4 h-4 text-purple-500" />;
       case 'Trámites y Municipio':
@@ -434,7 +451,7 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
               </div>
               <div>
                 <h3 className="font-extrabold text-lg">Guía Útil de Nogoyá</h3>
-                <p className="text-xs text-sky-100">Emergencias, hospitales, clínicas, iglesias y dependencias públicas</p>
+                <p className="text-xs text-sky-100">Emergencias, bomberos, policía, estaciones, remises, salud y más</p>
               </div>
             </div>
             <button

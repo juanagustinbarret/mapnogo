@@ -10,10 +10,14 @@ import { createElement, isValidElement, type ReactElement, type ReactNode } from
 import L from 'leaflet';
 import {
   Bus,
+  Car,
   Church,
+  Flame,
+  Fuel,
   HeartPulse,
   Hospital,
   Landmark,
+  Shield,
   Siren,
   Stethoscope,
   Wrench,
@@ -107,15 +111,58 @@ export function iconoDeComercio(visual: VisualRubro): L.DivIcon {
 export const ICONO_OFICIO = iconoDePin('Oficio', Wrench, '#d97706');
 export const ICONO_GUIA_UTIL = iconoDePin('GuiaUtil', Landmark, '#0284c7');
 export const ICONO_GUIA_URGENCIA = iconoDePin('GuiaUrgencia', Siren, '#e11d48');
+export const ICONO_GUIA_BOMBEROS = iconoDePin('GuiaBomberos', Flame, '#dc2626');
+export const ICONO_GUIA_POLICIA = iconoDePin('GuiaPolicia', Shield, '#1e3a8a');
+export const ICONO_GUIA_ESTACION = iconoDePin('GuiaEstacion', Fuel, '#d97706');
+export const ICONO_GUIA_REMIS = iconoDePin('GuiaRemis', Car, '#4f46e5');
 export const ICONO_GUIA_HOSPITAL = iconoDePin('GuiaHospital', Hospital, '#059669');
 export const ICONO_GUIA_CLINICA = iconoDePin('GuiaClinica', Stethoscope, '#0891b2');
 export const ICONO_GUIA_SALUD = iconoDePin('GuiaSalud', HeartPulse, '#10b981');
 export const ICONO_GUIA_TRANSPORTE = iconoDePin('GuiaTransporte', Bus, '#2563eb');
 export const ICONO_GUIA_IGLESIA = iconoDePin('GuiaIglesia', Church, '#7c3aed');
 
-/** Devuelve el pin vectorial adecuado según la categoría de Guía Útil. */
-export function iconoDeGuiaUtil(item: { categoria: string; urgencia?: boolean }): L.DivIcon {
+/** Devuelve el pin vectorial adecuado según el nombre y categoría de Guía Útil. */
+export function iconoDeGuiaUtil(item: { nombre?: string; categoria: string; urgencia?: boolean }): L.DivIcon {
+  const nombre = (item.nombre || '').toLowerCase();
+  const cat = (item.categoria || '').toLowerCase();
+
+  // Detección específica por nombre o categoría (Bomberos, Policía, Estaciones, Remises)
+  if (nombre.includes('bombero') || cat.includes('bombero')) return ICONO_GUIA_BOMBEROS;
+  if (
+    nombre.includes('policía') ||
+    nombre.includes('policia') ||
+    nombre.includes('comisaría') ||
+    nombre.includes('comisaria') ||
+    nombre.includes('jefatura') ||
+    cat.includes('polic')
+  ) {
+    return ICONO_GUIA_POLICIA;
+  }
+  if (
+    cat.includes('estación') ||
+    cat.includes('estacion') ||
+    cat.includes('combustible') ||
+    nombre.includes('ypf') ||
+    nombre.includes('shell') ||
+    nombre.includes('axion') ||
+    nombre.includes('puma') ||
+    nombre.includes('estación de servicio') ||
+    nombre.includes('estacion de servicio')
+  ) {
+    return ICONO_GUIA_ESTACION;
+  }
+  if (
+    cat.includes('remis') ||
+    cat.includes('taxi') ||
+    nombre.includes('remis') ||
+    nombre.includes('taxi') ||
+    nombre.includes('radio taxi')
+  ) {
+    return ICONO_GUIA_REMIS;
+  }
+
   if (item.urgencia || item.categoria === 'Emergencias') return ICONO_GUIA_URGENCIA;
+
   switch (item.categoria) {
     case 'Hospitales y Sanatorios':
       return ICONO_GUIA_HOSPITAL;
@@ -123,6 +170,10 @@ export function iconoDeGuiaUtil(item: { categoria: string; urgencia?: boolean })
       return ICONO_GUIA_CLINICA;
     case 'Salud':
       return ICONO_GUIA_SALUD;
+    case 'Estaciones de Servicio':
+      return ICONO_GUIA_ESTACION;
+    case 'Remises y Taxis':
+      return ICONO_GUIA_REMIS;
     case 'Transporte':
       return ICONO_GUIA_TRANSPORTE;
     case 'Iglesias y Culto':

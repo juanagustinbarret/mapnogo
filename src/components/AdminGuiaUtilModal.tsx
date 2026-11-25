@@ -62,8 +62,10 @@ export const CATEGORIAS_GUIA_UTIL = [
   'Hospitales y Sanatorios',
   'Clínicas y Consultorios',
   'Salud',
-  'Trámites y Municipio',
+  'Estaciones de Servicio',
+  'Remises y Taxis',
   'Transporte',
+  'Trámites y Municipio',
   'Iglesias y Culto',
 ] as const;
 
@@ -363,6 +365,12 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
     ) {
       return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300';
     }
+    if (item.categoria === 'Estaciones de Servicio') {
+      return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
+    }
+    if (item.categoria === 'Remises y Taxis') {
+      return 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300';
+    }
     if (item.categoria === 'Iglesias y Culto') {
       return 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300';
     }
@@ -383,7 +391,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
               </div>
               <div>
                 <h3 className="font-extrabold text-lg">Administrar Guía Útil de Nogoyá</h3>
-                <p className="text-xs text-sky-100">Emergencias, hospitales, clínicas, sanatorios, iglesias y dependencias</p>
+                <p className="text-xs text-sky-100">Emergencias, bomberos, policía, estaciones, remises, salud y dependencias</p>
               </div>
             </div>
             <button
@@ -417,7 +425,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                     required
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Ej: Hospital San Blas..."
+                    placeholder="Ej: Bomberos Voluntarios, Policía, YPF..."
                     className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
                   />
                 </div>
@@ -443,7 +451,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                     type="text"
                     value={telefono}
                     onChange={(e) => setTelefono(e.target.value)}
-                    placeholder="Ej: 100 / 03435-421234"
+                    placeholder="Ej: 100 / 101 / 03435-421234"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
                   />
                 </div>
@@ -490,7 +498,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                     type="text"
                     value={horarios}
                     onChange={(e) => setHorarios(e.target.value)}
-                    placeholder="Ej: Lun a Vie 8:00 a 13:00 / Misas Dom 10 y 20 hs"
+                    placeholder="Ej: Atención las 24 hs / Lun a Vie 8:00 a 13:00"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
                   />
                 </div>
@@ -505,7 +513,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({ isOpen, 
                   rows={2}
                   value={descripcion}
                   onChange={(e) => setDescripcion(e.target.value)}
-                  placeholder="Ej: Guardia médica las 24 hs, consultorios externos, internación, turnos por WhatsApp..."
+                  placeholder="Ej: Guardia médica las 24 hs, carga de combustible y tienda Full, viajes locales y larga distancia..."
                   className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none resize-none"
                 />
               </div>
