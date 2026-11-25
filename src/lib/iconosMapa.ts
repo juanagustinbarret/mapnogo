@@ -2,12 +2,13 @@
 //
 // Marcadores del mapa hechos con HTML + SVG (L.divIcon), sin imágenes externas:
 //   - iconoDeComercio(): pin con el color y el ícono del rubro.
+//   - ICONO_OFICIO / ICONO_GUIA_*: pines con la misma forma e íconos Lucide.
 //   - ICONO_GPS: punto azul con halo, como el de los navegadores GPS.
 // Los estilos están en src/index.css (clases .ng-pin y .ng-gps).
 
 import { createElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 import L from 'leaflet';
-import type { LucideIcon } from 'lucide-react';
+import { Church, Landmark, Siren, Wrench, type LucideIcon } from 'lucide-react';
 import type { VisualRubro } from '@/lib/iconosRubro';
 
 // ─── De componente de lucide-react a texto SVG ─────────────────────────────
@@ -71,33 +72,43 @@ export function svgDeIcono(Icono: LucideIcon, opciones: { size: number; color: s
   }
 }
 
-// ─── Pin de comercio ───────────────────────────────────────────────────────
+// ─── Pin de mapa unificado ─────────────────────────────────────────────────
 // Forma de gota de 36×46 px con borde blanco; la punta queda en (18, 45).
 const FORMA_PIN =
   'M18 1.5C9.4 1.5 2.5 8.4 2.5 17c0 11.2 13.3 24.6 14.6 25.9a1.3 1.3 0 0 0 1.8 0C20.2 41.6 33.5 28.2 33.5 17 33.5 8.4 26.6 1.5 18 1.5Z';
 
 const iconosCreados = new Map<string, L.DivIcon>();
 
-/** Marcador de un comercio según su rubro. Se crea una sola vez por rubro. */
-export function iconoDeComercio(visual: VisualRubro): L.DivIcon {
-  const clave = `${visual.clave}|${visual.color}`;
-  let icono = iconosCreados.get(clave);
+export function iconoDePin(clave: string, Icono: LucideIcon, color: string): L.DivIcon {
+  const idCache = `${clave}|${color}`;
+  let icono = iconosCreados.get(idCache);
   if (!icono) {
-    const svgIcono = svgDeIcono(visual.Icono, { size: 18, color: '#ffffff', strokeWidth: 2.25 });
+    const svgIcono = svgDeIcono(Icono, { size: 18, color: '#ffffff', strokeWidth: 2.25 });
     icono = L.divIcon({
       className: 'ng-pin',
       html:
         `<svg class="ng-pin__forma" xmlns="http://www.w3.org/2000/svg" width="36" height="46" viewBox="0 0 36 46" aria-hidden="true">` +
-        `<path d="${FORMA_PIN}" fill="${visual.color}" stroke="#ffffff" stroke-width="2"/></svg>` +
+        `<path d="${FORMA_PIN}" fill="${color}" stroke="#ffffff" stroke-width="2"/></svg>` +
         `<span class="ng-pin__icono">${svgIcono}</span>`,
       iconSize: [36, 46],
       iconAnchor: [18, 45],
       popupAnchor: [0, -40],
     });
-    iconosCreados.set(clave, icono);
+    iconosCreados.set(idCache, icono);
   }
   return icono;
 }
+
+/** Marcador de un comercio según su rubro. Se crea una sola vez por rubro. */
+export function iconoDeComercio(visual: VisualRubro): L.DivIcon {
+  return iconoDePin(visual.clave, visual.Icono, visual.color);
+}
+
+// ─── Pines de Oficios y Guía Útil (misma forma y tipografía SVG) ───────────
+export const ICONO_OFICIO = iconoDePin('Oficio', Wrench, '#d97706');
+export const ICONO_GUIA_UTIL = iconoDePin('GuiaUtil', Landmark, '#0284c7');
+export const ICONO_GUIA_URGENCIA = iconoDePin('GuiaUrgencia', Siren, '#e11d48');
+export const ICONO_GUIA_IGLESIA = iconoDePin('GuiaIglesia', Church, '#7c3aed');
 
 // ─── Ubicación del usuario (estilo GPS) ───────────────────────────────────
 // El rumbo (hacia dónde va el usuario) se muestra u oculta desde el mapa

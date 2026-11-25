@@ -9,7 +9,14 @@ import { MapPin, ExternalLink, Navigation, UserCheck, LocateFixed, Phone } from 
 import { Link } from 'react-router-dom';
 import { NOGOYA_CENTER } from '@/lib/distance';
 import { visualDeRubro } from '@/lib/iconosRubro';
-import { ICONO_GPS, iconoDeComercio } from '@/lib/iconosMapa';
+import {
+  ICONO_GPS,
+  ICONO_GUIA_IGLESIA,
+  ICONO_GUIA_URGENCIA,
+  ICONO_GUIA_UTIL,
+  ICONO_OFICIO,
+  iconoDeComercio,
+} from '@/lib/iconosMapa';
 import { InsigniaRubro } from '@/components/InsigniaRubro';
 import { posicionDeComercio, useGeocodificarComercios } from '@/lib/ubicacionComercios';
 
@@ -55,27 +62,6 @@ const ESTILO_RADIO: L.PathOptions = {
   fillColor: '#15803d',
   fillOpacity: 0.05,
 };
-
-const crearPinExtra = (colorBg: string, simbolo: string) =>
-  L.divIcon({
-    className: 'nogoyork-pin-extra',
-    html: `<div style="
-      width: 32px; height: 32px; border-radius: 50% 50% 50% 0;
-      background: ${colorBg}; transform: rotate(-45deg);
-      border: 2.5px solid #ffffff; box-shadow: 0 3px 8px rgba(0,0,0,0.3);
-      display: flex; align-items: center; justify-content: center;
-    ">
-      <span style="transform: rotate(45deg); font-size: 14px; line-height: 1;">${simbolo}</span>
-    </div>`,
-    iconSize: [32, 32],
-    iconAnchor: [16, 32],
-    popupAnchor: [0, -30],
-  });
-
-const ICONO_OFICIO = crearPinExtra('#d97706', '🔧');
-const ICONO_GUIA_UTIL = crearPinExtra('#0284c7', '🏛️');
-const ICONO_GUIA_URGENCIA = crearPinExtra('#e11d48', '🚨');
-const ICONO_GUIA_IGLESIA = crearPinExtra('#7c3aed', '⛪');
 
 const firmaDeComercios = (comercios: Comercio[]) =>
   comercios
