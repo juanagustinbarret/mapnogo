@@ -452,13 +452,24 @@ export const HomeExplorerPage: React.FC = () => {
     if (valor !== null && !userLocation && !loadingLoc) solicitarUbicacion();
   };
 
+  const limpiarFiltrosGuia = () => {
+    setSoloGuiaUtil(false);
+    setSoloEstacionesServicio(false);
+    setSoloClinicas(false);
+    setFiltroGuiaRapido('todos');
+  };
+
   const toggleFiltroGuiaRapido = (tipo: Exclude<FiltroGuiaRapido, 'todos'>) => {
     const siguiente = filtroGuiaRapido === tipo ? 'todos' : tipo;
+    setSoloGuiaUtil(false);
+    setSoloEstacionesServicio(false);
+    if (tipo !== 'salud') setSoloClinicas(false);
     setFiltroGuiaRapido(siguiente);
+
     if (siguiente !== 'todos') {
       setCapaMapa('guia_util');
       setSoloEmprendimientos(false);
-    } else if (!soloGuiaUtil && !soloEstacionesServicio && capaMapa === 'guia_util') {
+    } else if (capaMapa === 'guia_util') {
       setCapaMapa('todos');
     }
   };
@@ -771,11 +782,35 @@ export const HomeExplorerPage: React.FC = () => {
 
   const searchLower = search.trim().toLowerCase();
 
+  const hayFiltroComercioActivo =
+    soloEmprendimientos ||
+    selectedRubro !== '' ||
+    soloAbiertos ||
+    soloNocturno ||
+    soloDelivery ||
+    momentoDelivery !== null ||
+    soloFarmaciasTurno ||
+    soloCobroServicios ||
+    soloAuxilioMecanico ||
+    soloPeluquerias ||
+    soloLavaderos ||
+    momentoComida !== null ||
+    filtroDietario !== null ||
+    medioPago !== '' ||
+    soloConOfertas ||
+    soloMejorPuntaje ||
+    soloNuevos;
+
+  const hayFiltroGuiaEspecifico =
+    soloGuiaUtil || soloClinicas || soloEstacionesServicio || filtroGuiaRapido !== 'todos';
+
+  const permitirGuiaUtilEnMapa =
+    capaMapa === 'guia_util' ||
+    hayFiltroGuiaEspecifico ||
+    (capaMapa === 'todos' && !hayFiltroComercioActivo);
+
   const oficiosFiltradosMapa =
-    !soloGuiaUtil &&
-    !soloClinicas &&
-    !soloEstacionesServicio &&
-    filtroGuiaRapido === 'todos' &&
+    !hayFiltroGuiaEspecifico &&
     (capaMapa === 'todos' || capaMapa === 'oficios')
       ? oficiosMapa.filter((o) => {
           if (
@@ -800,90 +835,84 @@ export const HomeExplorerPage: React.FC = () => {
         })
       : [];
 
-  const guiaUtilFiltradaMapa =
-    capaMapa === 'todos' ||
-    capaMapa === 'guia_util' ||
-    soloGuiaUtil ||
-    soloClinicas ||
-    soloEstacionesServicio ||
-    filtroGuiaRapido !== 'todos'
-      ? guiaUtilMapa.filter((g) => {
-          const cat = (g.categoria || '').toLowerCase();
-          const nom = (g.nombre || '').toLowerCase();
-          const descGuia = ((g as { descripcion?: string | null }).descripcion || '').toLowerCase();
+  const guiaUtilFiltradaMapa = permitirGuiaUtilEnMapa
+    ? guiaUtilMapa.filter((g) => {
+        const cat = (g.categoria || '').toLowerCase();
+        const nom = (g.nombre || '').toLowerCase();
+        const descGuia = ((g as { descripcion?: string | null }).descripcion || '').toLowerCase();
 
-          if (soloEstacionesServicio) {
-            const esEstacionGuia =
-              cat.includes('estación') ||
-              cat.includes('estacion') ||
-              cat.includes('combustible') ||
-              nom.includes('ypf') ||
-              nom.includes('shell') ||
-              nom.includes('axion') ||
-              nom.includes('puma') ||
-              descGuia.includes('estación de servicio') ||
-              descGuia.includes('combustible') ||
-              descGuia.includes('nafta') ||
-              descGuia.includes('gasoil');
-            if (!esEstacionGuia) return false;
-          }
+        if (soloEstacionesServicio) {
+          const esEstacionGuia =
+            cat.includes('estación') ||
+            cat.includes('estacion') ||
+            cat.includes('combustible') ||
+            nom.includes('ypf') ||
+            nom.includes('shell') ||
+            nom.includes('axion') ||
+            nom.includes('puma') ||
+            descGuia.includes('estación de servicio') ||
+            descGuia.includes('combustible') ||
+            descGuia.includes('nafta') ||
+            descGuia.includes('gasoil');
+          if (!esEstacionGuia) return false;
+        }
 
-          if (filtroGuiaRapido === 'policia') {
-            if (
-              !cat.includes('polic') &&
-              !nom.includes('polic') &&
-              !nom.includes('comisar') &&
-              !nom.includes('jefatura')
-            ) {
-              return false;
-            }
-          }
-
-          if (filtroGuiaRapido === 'bomberos') {
-            if (!cat.includes('bombero') && !nom.includes('bombero')) {
-              return false;
-            }
-          }
-
-          if (soloClinicas || filtroGuiaRapido === 'salud') {
-            if (
-              !cat.includes('clínic') &&
-              !cat.includes('clinic') &&
-              !cat.includes('hospital') &&
-              !cat.includes('sanatorio') &&
-              !cat.includes('consultorio') &&
-              !cat.includes('salud') &&
-              !nom.includes('hospital') &&
-              !nom.includes('sanatorio') &&
-              !nom.includes('clínica') &&
-              !nom.includes('clinica') &&
-              !nom.includes('caps')
-            ) {
-              return false;
-            }
-          }
-
+        if (filtroGuiaRapido === 'policia') {
           if (
-            searchLower &&
-            !g.nombre.toLowerCase().includes(searchLower) &&
-            !g.categoria.toLowerCase().includes(searchLower) &&
-            !g.direccion.toLowerCase().includes(searchLower)
+            !cat.includes('polic') &&
+            !nom.includes('polic') &&
+            !nom.includes('comisar') &&
+            !nom.includes('jefatura')
           ) {
             return false;
           }
-          if (
-            filtrarPorRadio &&
-            radioKm !== null &&
-            userLocation &&
-            g.latitud != null &&
-            g.longitud != null
-          ) {
-            const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, g.latitud, g.longitud);
-            if (d > radioKm) return false;
+        }
+
+        if (filtroGuiaRapido === 'bomberos') {
+          if (!cat.includes('bombero') && !nom.includes('bombero')) {
+            return false;
           }
-          return true;
-        })
-      : [];
+        }
+
+        if (soloClinicas || filtroGuiaRapido === 'salud') {
+          if (
+            !cat.includes('clínic') &&
+            !cat.includes('clinic') &&
+            !cat.includes('hospital') &&
+            !cat.includes('sanatorio') &&
+            !cat.includes('consultorio') &&
+            !cat.includes('salud') &&
+            !nom.includes('hospital') &&
+            !nom.includes('sanatorio') &&
+            !nom.includes('clínica') &&
+            !nom.includes('clinica') &&
+            !nom.includes('caps')
+          ) {
+            return false;
+          }
+        }
+
+        if (
+          searchLower &&
+          !g.nombre.toLowerCase().includes(searchLower) &&
+          !g.categoria.toLowerCase().includes(searchLower) &&
+          !g.direccion.toLowerCase().includes(searchLower)
+        ) {
+          return false;
+        }
+        if (
+          filtrarPorRadio &&
+          radioKm !== null &&
+          userLocation &&
+          g.latitud != null &&
+          g.longitud != null
+        ) {
+          const d = calcularDistanciaKm(userLocation.lat, userLocation.lng, g.latitud, g.longitud);
+          if (d > radioKm) return false;
+        }
+        return true;
+      })
+    : [];
 
   const totalEmprendimientosActivos = comercios.filter((c) => Boolean(c.es_emprendimiento)).length;
   const comerciosSoloLocales = filteredComercios.filter((c) => !c.es_emprendimiento);
@@ -904,12 +933,13 @@ export const HomeExplorerPage: React.FC = () => {
     ? emprendimientosFiltrados
     : [];
 
-  const tieneFiltroGuiaActivo =
-    soloGuiaUtil || soloClinicas || soloEstacionesServicio || filtroGuiaRapido !== 'todos';
-
-  const guiaUtilConPinCount = (tieneFiltroGuiaActivo ? guiaUtilFiltradaMapa : guiaUtilMapa).filter(
-    (g) => typeof g.latitud === 'number' && typeof g.longitud === 'number'
-  ).length;
+  const guiaUtilConPinCount = (
+    hayFiltroGuiaEspecifico
+      ? guiaUtilFiltradaMapa
+      : permitirGuiaUtilEnMapa
+      ? guiaUtilFiltradaMapa
+      : []
+  ).filter((g) => typeof g.latitud === 'number' && typeof g.longitud === 'number').length;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 animate-in fade-in duration-300">
@@ -1033,7 +1063,10 @@ export const HomeExplorerPage: React.FC = () => {
             rubros={rubros}
             searchQuery={search}
             onSearchChange={setSearch}
-            onSelectRubro={setSelectedRubro}
+            onSelectRubro={(rubroId) => {
+              if (rubroId) limpiarFiltrosGuia();
+              setSelectedRubro(rubroId);
+            }}
           />
         </div>
 
@@ -1106,7 +1139,13 @@ export const HomeExplorerPage: React.FC = () => {
             {/* ABIERTO AHORA, NOCHE Y DELIVERY */}
             <div className="flex flex-wrap items-center gap-2">
               <button
-                onClick={() => setSoloAbiertos(!soloAbiertos)}
+                onClick={() => {
+                  const proximo = !soloAbiertos;
+                  if (proximo && !soloEstacionesServicio && !soloClinicas) {
+                    limpiarFiltrosGuia();
+                  }
+                  setSoloAbiertos(proximo);
+                }}
                 className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                   soloAbiertos
                     ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-400'
@@ -1117,7 +1156,13 @@ export const HomeExplorerPage: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setSoloNocturno(!soloNocturno)}
+                onClick={() => {
+                  const proximo = !soloNocturno;
+                  if (proximo && !soloEstacionesServicio && !soloClinicas) {
+                    limpiarFiltrosGuia();
+                  }
+                  setSoloNocturno(proximo);
+                }}
                 className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                   soloNocturno
                     ? 'bg-indigo-900 text-white shadow-sm ring-2 ring-indigo-400'
@@ -1130,6 +1175,7 @@ export const HomeExplorerPage: React.FC = () => {
               <FiltroDeliveryBotonPrincipal
                 activo={soloDelivery}
                 onCambiarActivo={(activo) => {
+                  if (activo) limpiarFiltrosGuia();
                   setSoloDelivery(activo);
                   if (!activo) setMomentoDelivery(null);
                 }}
@@ -1140,9 +1186,15 @@ export const HomeExplorerPage: React.FC = () => {
             <div>
               <FiltroDeliveryBotonConsulta
                 activo={soloDelivery}
-                onCambiarActivo={setSoloDelivery}
+                onCambiarActivo={(activo) => {
+                  if (activo) limpiarFiltrosGuia();
+                  setSoloDelivery(activo);
+                }}
                 elegido={momentoDelivery}
-                onElegir={setMomentoDelivery}
+                onElegir={(m) => {
+                  if (m) limpiarFiltrosGuia();
+                  setMomentoDelivery(m);
+                }}
                 minutosAhora={momentoAhora.minutos}
               />
             </div>
@@ -1199,8 +1251,8 @@ export const HomeExplorerPage: React.FC = () => {
                 type="button"
                 onClick={() => {
                   const proximo = !soloEmprendimientos;
+                  if (proximo) limpiarFiltrosGuia();
                   setSoloEmprendimientos(proximo);
-                  setFiltroGuiaRapido('todos');
                   setCapaMapa(proximo ? 'emprendimientos' : 'todos');
                 }}
                 aria-pressed={soloEmprendimientos}
@@ -1227,7 +1279,11 @@ export const HomeExplorerPage: React.FC = () => {
 
               <button
                 type="button"
-                onClick={() => setSoloFarmaciasTurno(!soloFarmaciasTurno)}
+                onClick={() => {
+                  const proximo = !soloFarmaciasTurno;
+                  if (proximo) limpiarFiltrosGuia();
+                  setSoloFarmaciasTurno(proximo);
+                }}
                 className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                   soloFarmaciasTurno
                     ? 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-400'
@@ -1318,7 +1374,13 @@ export const HomeExplorerPage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setSoloClinicas(!soloClinicas)}
+                    onClick={() => {
+                      const proximo = !soloClinicas;
+                      setSoloGuiaUtil(false);
+                      setSoloEstacionesServicio(false);
+                      setFiltroGuiaRapido('todos');
+                      setSoloClinicas(proximo);
+                    }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloClinicas
                         ? 'bg-cyan-600 text-white shadow-sm ring-2 ring-cyan-400'
@@ -1332,14 +1394,12 @@ export const HomeExplorerPage: React.FC = () => {
                     type="button"
                     onClick={() => {
                       const proximo = !soloGuiaUtil;
+                      setSoloEstacionesServicio(false);
+                      setSoloClinicas(false);
+                      setFiltroGuiaRapido('todos');
                       setSoloGuiaUtil(proximo);
                       if (proximo) setCapaMapa('guia_util');
-                      else if (
-                        capaMapa === 'guia_util' &&
-                        filtroGuiaRapido === 'todos' &&
-                        !soloEstacionesServicio
-                      )
-                        setCapaMapa('todos');
+                      else if (capaMapa === 'guia_util') setCapaMapa('todos');
                     }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloGuiaUtil
@@ -1352,7 +1412,11 @@ export const HomeExplorerPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setSoloPeluquerias(!soloPeluquerias)}
+                    onClick={() => {
+                      const proximo = !soloPeluquerias;
+                      if (proximo) limpiarFiltrosGuia();
+                      setSoloPeluquerias(proximo);
+                    }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloPeluquerias
                         ? 'bg-purple-600 text-white shadow-sm ring-2 ring-purple-400'
@@ -1364,7 +1428,11 @@ export const HomeExplorerPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setSoloLavaderos(!soloLavaderos)}
+                    onClick={() => {
+                      const proximo = !soloLavaderos;
+                      if (proximo) limpiarFiltrosGuia();
+                      setSoloLavaderos(proximo);
+                    }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloLavaderos
                         ? 'bg-cyan-600 text-white shadow-sm ring-2 ring-cyan-400'
@@ -1376,7 +1444,11 @@ export const HomeExplorerPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setSoloCobroServicios(!soloCobroServicios)}
+                    onClick={() => {
+                      const proximo = !soloCobroServicios;
+                      if (proximo) limpiarFiltrosGuia();
+                      setSoloCobroServicios(proximo);
+                    }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloCobroServicios
                         ? 'bg-blue-600 text-white shadow-sm ring-2 ring-blue-400'
@@ -1388,7 +1460,11 @@ export const HomeExplorerPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setSoloAuxilioMecanico(!soloAuxilioMecanico)}
+                    onClick={() => {
+                      const proximo = !soloAuxilioMecanico;
+                      if (proximo) limpiarFiltrosGuia();
+                      setSoloAuxilioMecanico(proximo);
+                    }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloAuxilioMecanico
                         ? 'bg-red-600 text-white shadow-sm ring-2 ring-red-400'
@@ -1400,7 +1476,13 @@ export const HomeExplorerPage: React.FC = () => {
 
                   <button
                     type="button"
-                    onClick={() => setSoloEstacionesServicio(!soloEstacionesServicio)}
+                    onClick={() => {
+                      const proximo = !soloEstacionesServicio;
+                      setSoloGuiaUtil(false);
+                      setSoloClinicas(false);
+                      setFiltroGuiaRapido('todos');
+                      setSoloEstacionesServicio(proximo);
+                    }}
                     className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                       soloEstacionesServicio
                         ? 'bg-amber-600 text-white shadow-sm ring-2 ring-amber-400'
@@ -1419,11 +1501,12 @@ export const HomeExplorerPage: React.FC = () => {
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
-                      onClick={() =>
-                        setMomentoComida(
-                          momentoComida === 'desayuno_merienda' ? null : 'desayuno_merienda'
-                        )
-                      }
+                      onClick={() => {
+                        const proximo =
+                          momentoComida === 'desayuno_merienda' ? null : 'desayuno_merienda';
+                        if (proximo) limpiarFiltrosGuia();
+                        setMomentoComida(proximo);
+                      }}
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         momentoComida === 'desayuno_merienda'
                           ? 'bg-amber-500 text-white shadow-sm ring-2 ring-amber-300'
@@ -1435,9 +1518,12 @@ export const HomeExplorerPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setMomentoComida(momentoComida === 'almuerzo_cena' ? null : 'almuerzo_cena')
-                      }
+                      onClick={() => {
+                        const proximo =
+                          momentoComida === 'almuerzo_cena' ? null : 'almuerzo_cena';
+                        if (proximo) limpiarFiltrosGuia();
+                        setMomentoComida(proximo);
+                      }}
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         momentoComida === 'almuerzo_cena'
                           ? 'bg-orange-600 text-white shadow-sm ring-2 ring-orange-400'
@@ -1449,9 +1535,11 @@ export const HomeExplorerPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setFiltroDietario(filtroDietario === 'sin_tacc' ? null : 'sin_tacc')
-                      }
+                      onClick={() => {
+                        const proximo = filtroDietario === 'sin_tacc' ? null : 'sin_tacc';
+                        if (proximo) limpiarFiltrosGuia();
+                        setFiltroDietario(proximo);
+                      }}
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         filtroDietario === 'sin_tacc'
                           ? 'bg-teal-600 text-white shadow-sm ring-2 ring-teal-300'
@@ -1463,9 +1551,11 @@ export const HomeExplorerPage: React.FC = () => {
 
                     <button
                       type="button"
-                      onClick={() =>
-                        setFiltroDietario(filtroDietario === 'vegano' ? null : 'vegano')
-                      }
+                      onClick={() => {
+                        const proximo = filtroDietario === 'vegano' ? null : 'vegano';
+                        if (proximo) limpiarFiltrosGuia();
+                        setFiltroDietario(proximo);
+                      }}
                       className={`px-3 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
                         filtroDietario === 'vegano'
                           ? 'bg-emerald-600 text-white shadow-sm ring-2 ring-emerald-300'
@@ -1489,7 +1579,10 @@ export const HomeExplorerPage: React.FC = () => {
                       <button
                         key={mp.id}
                         type="button"
-                        onClick={() => setMedioPago(activo ? '' : mp.id)}
+                        onClick={() => {
+                          if (!activo) limpiarFiltrosGuia();
+                          setMedioPago(activo ? '' : mp.id);
+                        }}
                         className={`px-3 py-1.5 text-xs font-bold rounded-xl transition shrink-0 inline-flex items-center gap-1.5 border ${
                           activo
                             ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm ring-2 ring-emerald-400/50'
@@ -1505,7 +1598,10 @@ export const HomeExplorerPage: React.FC = () => {
                   {[
                     {
                       activo: soloConOfertas,
-                      alTocar: activarOfertas,
+                      alTocar: async () => {
+                        if (!soloConOfertas) limpiarFiltrosGuia();
+                        await activarOfertas();
+                      },
                       Icono: Tag,
                       texto: cargandoExtra === 'ofertas' ? 'Buscando ofertas…' : 'Con ofertas',
                       clase: 'bg-amber-500 ring-amber-300',
@@ -1513,7 +1609,10 @@ export const HomeExplorerPage: React.FC = () => {
                     },
                     {
                       activo: soloMejorPuntaje,
-                      alTocar: activarPuntaje,
+                      alTocar: async () => {
+                        if (!soloMejorPuntaje) limpiarFiltrosGuia();
+                        await activarPuntaje();
+                      },
                       Icono: Star,
                       texto:
                         cargandoExtra === 'puntaje' ? 'Calculando…' : `${PUNTAJE_MINIMO}★ o más`,
@@ -1522,7 +1621,10 @@ export const HomeExplorerPage: React.FC = () => {
                     },
                     {
                       activo: soloNuevos,
-                      alTocar: () => setSoloNuevos(!soloNuevos),
+                      alTocar: () => {
+                        if (!soloNuevos) limpiarFiltrosGuia();
+                        setSoloNuevos(!soloNuevos);
+                      },
                       Icono: Sparkles,
                       texto: 'Nuevos',
                       clase: 'bg-violet-600 ring-violet-300',
@@ -1596,7 +1698,9 @@ export const HomeExplorerPage: React.FC = () => {
                       key={r.id}
                       type="button"
                       onClick={() => {
-                        setSelectedRubro(selectedRubro === r.id ? '' : r.id);
+                        const proximo = selectedRubro === r.id ? '' : r.id;
+                        if (proximo) limpiarFiltrosGuia();
+                        setSelectedRubro(proximo);
                         setPanelAbierto(null);
                       }}
                       className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition shrink-0 inline-flex items-center gap-1.5 ${
@@ -1658,8 +1762,7 @@ export const HomeExplorerPage: React.FC = () => {
               setCapaMapa(nuevaCapa);
               setSoloEmprendimientos(nuevaCapa === 'emprendimientos');
               if (nuevaCapa !== 'guia_util') {
-                setSoloGuiaUtil(false);
-                setFiltroGuiaRapido('todos');
+                limpiarFiltrosGuia();
               }
             }}
             className={`px-3 py-1 rounded-full text-xs font-bold transition ${

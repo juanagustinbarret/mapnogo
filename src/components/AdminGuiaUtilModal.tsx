@@ -5,6 +5,11 @@ import { supabase } from '@/lib/supabase';
 import { CartelQrModal } from '@/components/CartelQrModal';
 import { DOMINIO_QR, slugLimpio } from '@/lib/rutasQr';
 import {
+  estaAbiertoGuiaAhora,
+  formatearFranjasLegibles,
+  type FranjaHorarioGuia,
+} from '@/lib/horariosGuia';
+import {
   X,
   Plus,
   Trash2,
@@ -37,6 +42,7 @@ export interface GuiaItem {
   es_24hs?: boolean;
   visible?: boolean;
   horarios?: string | null;
+  franjas_horarias?: FranjaHorarioGuia[] | null;
   orden: number;
   latitud?: number | null;
   longitud?: number | null;
@@ -52,6 +58,7 @@ interface AdminGuiaUtilModalProps {
 const NOGOYA_CENTER: [number, number] = [-32.3935, -59.7892];
 const STORAGE_BUCKET = 'comercios';
 const MAX_FOTOS = 5;
+const DIAS_CORTOS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 export const CATEGORIAS_GUIA_UTIL = [
   'Emergencias',
@@ -88,6 +95,10 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
   const [whatsapp, setWhatsapp] = useState('');
   const [direccion, setDireccion] = useState('');
   const [horarios, setHorarios] = useState('');
+  const [franjas, setFranjas] = useState<FranjaHorarioGuia[]>([]);
+  const [diaNuevaFranja, setDiaNuevaFranja] = useState<number>(1);
+  const [aperturaNueva, setAperturaNueva] = useState('08:00');
+  const [cierreNueva, setCierreNueva] = useState('13:00');
   const [descripcion, setDescripcion] = useState('');
   const [fotos, setFotos] = useState<string[]>([]);
   const [es24hs, setEs24hs] = useState(false);
@@ -112,6 +123,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     setWhatsapp(item.whatsapp || '');
     setDireccion(item.direccion || '');
     setHorarios(item.horarios || '');
+    setFranjas(Array.isArray(item.franjas_horarias) ? item.franjas_horarias : []);
     setDescripcion(item.descripcion || '');
     setFotos(Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS) : []);
     setEs24hs(Boolean(item.es_24hs));
@@ -129,6 +141,10 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     setWhatsapp('');
     setDireccion('');
     setHorarios('');
+    setFranjas([]);
+    setDiaNuevaFranja(1);
+    setAperturaNueva('08:00');
+    setCierreNueva('13:00');
     setDescripcion('');
     setFotos([]);
     setEs24hs(false);
@@ -151,7 +167,6 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     }
   }, [isOpen, initialItem]);
 
-  // Inicializar mapa Leaflet cuando abre el modal
   useEffect(() => {
     if (!isOpen || !mapContainerRef.current) return;
 
@@ -237,13 +252,58 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
+  const sincronizarTextoSiCorresponde = (
+    nuevasFranjas: FranjaHorarioGuia[],
+    marcada24hs: boolean
+  ) => {
+    if (marcada24hs) {
+      setHorarios('Atención las 24 hs');
+      return;
+    }
+    const generado = formatearFranjasLegibles(nuevasFranjas, false);
+    if (generado) {
+      setHorarios(generado);
+    }
+  };
+
   const handleToggle24hs = (checked: boolean) => {
     setEs24hs(checked);
-    if (checked && !horarios.trim()) {
-      setHorarios('Atención las 24 hs');
-    } else if (!checked && horarios === 'Atención las 24 hs') {
-      setHorarios('');
+    if (checked) {
+      setFranjas([]);
+      if (!horarios.trim() || horarios === formatearFranjasLegibles(franjas, false)) {
+        setHorarios('Atención las 24 hs');
+      }
+    } else if (horarios === 'Atención las 24 hs') {
+      setHorarios(formatearFranjasLegibles(franjas, false));
     }
+  };
+
+  const agregarFranja = () => {
+    if (!aperturaNueva || !cierreNueva) return;
+    const actualizada = [
+      ...franjas,
+      { dia: diaNuevaFranja, apertura: aperturaNueva, cierre: cierreNueva },
+    ];
+    setFranjas(actualizada);
+    setEs24hs(false);
+    sincronizarTextoSiCorresponde(actualizada, false);
+  };
+
+  const quitarFranja = (idx: number) => {
+    const actualizada = franjas.filter((_, i) => i !== idx);
+    setFranjas(actualizada);
+    sincronizarTextoSiCorresponde(actualizada, es24hs);
+  };
+
+  const aplicarPresetLunVieManana = () => {
+    const preset: FranjaHorarioGuia[] = [1, 2, 3, 4, 5].map((dia) => ({
+      dia,
+      apertura: '07:00',
+      cierre: '13:00',
+    }));
+    setFranjas(preset);
+    setEs24hs(false);
+    setHorarios(formatearFranjasLegibles(preset, false));
   };
 
   const handleSubirFotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -325,13 +385,18 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
 
     setSaving(true);
     try {
+      const franjasGuardadas = es24hs ? [] : franjas;
       const payload = {
         nombre: nombre.trim(),
         categoria,
         telefono: telefono.trim(),
         whatsapp: whatsapp.trim() || null,
         direccion: direccion.trim() || 'Nogoyá, Entre Ríos',
-        horarios: horarios.trim() || (es24hs ? 'Atención las 24 hs' : null),
+        horarios:
+          horarios.trim() ||
+          formatearFranjasLegibles(franjasGuardadas, es24hs) ||
+          (es24hs ? 'Atención las 24 hs' : null),
+        franjas_horarias: franjasGuardadas,
         descripcion: descripcion.trim() || null,
         fotos: fotos.slice(0, MAX_FOTOS),
         es_24hs: es24hs,
@@ -418,7 +483,6 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     <>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
         <div className="bg-white dark:bg-gray-800 rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-          {/* HEADER */}
           <div className="bg-gradient-to-r from-sky-600 to-blue-700 p-5 text-white flex justify-between items-center shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-2.5 bg-white/20 rounded-xl backdrop-blur-md">
@@ -439,9 +503,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
             </button>
           </div>
 
-          {/* CONTENIDO */}
           <div className="p-5 overflow-y-auto flex-1 space-y-6">
-            {/* FORMULARIO ALTA / EDICIÓN */}
             <form
               ref={formRef}
               onSubmit={handleSubmit}
@@ -534,18 +596,107 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Horarios de Atención</label>
+                  <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">Texto de Horarios (resumen visible)</label>
                   <input
                     type="text"
                     value={horarios}
                     onChange={(e) => setHorarios(e.target.value)}
-                    placeholder="Ej: Atención las 24 hs / Lun a Vie 8:00 a 13:00"
+                    placeholder="Ej: Atención las 24 hs / Lun a Vie 08:00 a 13:00"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-sky-500 focus:outline-none"
                   />
                 </div>
               </div>
 
-              {/* DESCRIPCIÓN DE LA FICHA */}
+              {/* CONFIGURACIÓN ESTRUCTURADA DE FRANJAS HORARIAS */}
+              <div className="bg-white dark:bg-gray-800 p-3.5 rounded-2xl border border-gray-200 dark:border-gray-700 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] font-bold text-gray-500 uppercase">
+                    Franjas horarias por día (para filtro &ldquo;Abierto ahora&rdquo;)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={aplicarPresetLunVieManana}
+                    className="px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 text-[11px] font-bold hover:bg-sky-100 transition"
+                  >
+                    Preset Lun–Vie 07:00 a 13:00
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1">Día</label>
+                    <select
+                      value={diaNuevaFranja}
+                      onChange={(e) => setDiaNuevaFranja(Number(e.target.value))}
+                      className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
+                    >
+                      <option value={1}>Lunes</option>
+                      <option value={2}>Martes</option>
+                      <option value={3}>Miércoles</option>
+                      <option value={4}>Jueves</option>
+                      <option value={5}>Viernes</option>
+                      <option value={6}>Sábado</option>
+                      <option value={0}>Domingo</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1">Apertura</label>
+                    <input
+                      type="time"
+                      value={aperturaNueva}
+                      onChange={(e) => setAperturaNueva(e.target.value)}
+                      className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] font-bold text-gray-400 uppercase mb-1">Cierre</label>
+                    <input
+                      type="time"
+                      value={cierreNueva}
+                      onChange={(e) => setCierreNueva(e.target.value)}
+                      className="w-full px-2.5 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-white"
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={agregarFranja}
+                    className="px-3 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1 transition"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Sumar franja
+                  </button>
+                </div>
+
+                {franjas.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {franjas.map((f, idx) => (
+                      <span
+                        key={`${f.dia}-${f.apertura}-${f.cierre}-${idx}`}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-[11px] font-bold text-sky-800 dark:text-sky-200"
+                      >
+                        {DIAS_CORTOS[f.dia] ?? f.dia} {f.apertura}–{f.cierre}
+                        <button
+                          type="button"
+                          onClick={() => quitarFranja(idx)}
+                          className="text-red-500 hover:text-red-700"
+                          aria-label="Quitar franja"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-gray-400">
+                    {es24hs
+                      ? 'Marcado como 24 hs: siempre figura disponible en "Abierto ahora".'
+                      : 'Sin franjas configuradas: sumá turnos por día o marcá "Atiende 24 hs" para que entre en "Abierto ahora".'}
+                  </p>
+                )}
+              </div>
+
               <div>
                 <label className="block text-[11px] font-bold text-gray-500 uppercase mb-1">
                   Descripción / Información de la ficha (opcional)
@@ -559,7 +710,6 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                 />
               </div>
 
-              {/* GALERÍA DE HASTA 5 FOTOS */}
               <div className="space-y-2 pt-1">
                 <div className="flex items-center justify-between">
                   <label className="text-[11px] font-bold text-gray-500 uppercase flex items-center gap-1.5">
@@ -671,7 +821,6 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                 </button>
               </div>
 
-              {/* MAPA INTERACTIVO ARRASTRABLE */}
               <div className="pt-2 border-t border-gray-200 dark:border-gray-700 space-y-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="text-[11px] font-bold text-gray-500 uppercase">
@@ -707,7 +856,6 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
               </div>
             </form>
 
-            {/* LISTADO DE ITEMS */}
             <div>
               <h4 className="font-bold text-xs text-gray-500 uppercase tracking-wider mb-3">
                 Registros Cargados ({items.length})
@@ -723,97 +871,105 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                 </div>
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {items.map((item) => (
-                    <div
-                      key={item.id}
-                      className={`bg-white dark:bg-gray-800 p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-sm ${
-                        item.visible === false
-                          ? 'border-red-300 dark:border-red-900/60 opacity-75'
-                          : 'border-gray-200 dark:border-gray-700'
-                      }`}
-                    >
-                      <div className="space-y-1 min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getBadgeColor(item)}`}>
-                            {item.categoria}
-                          </span>
-                          {item.visible === false && (
-                            <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold">
-                              OCULTO
+                  {items.map((item) => {
+                    const abiertoAhora = estaAbiertoGuiaAhora(item);
+                    return (
+                      <div
+                        key={item.id}
+                        className={`bg-white dark:bg-gray-800 p-3.5 rounded-2xl border flex items-center justify-between gap-3 shadow-sm ${
+                          item.visible === false
+                            ? 'border-red-300 dark:border-red-900/60 opacity-75'
+                            : 'border-gray-200 dark:border-gray-700'
+                        }`}
+                      >
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getBadgeColor(item)}`}>
+                              {item.categoria}
                             </span>
-                          )}
-                          {item.es_24hs && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">
-                              24 HS
+                            {item.visible === false && (
+                              <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-extrabold">
+                                OCULTO
+                              </span>
+                            )}
+                            {item.es_24hs && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-extrabold">
+                                24 HS
+                              </span>
+                            )}
+                            {abiertoAhora && !item.es_24hs && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] font-extrabold">
+                                ABIERTO AHORA
+                              </span>
+                            )}
+                            {item.urgencia && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold">
+                                URGENCIA
+                              </span>
+                            )}
+                            {Array.isArray(item.fotos) && item.fotos.length > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 text-[10px] font-bold inline-flex items-center gap-0.5">
+                                <Images className="w-2.5 h-2.5" /> {item.fotos.length} foto{item.fotos.length > 1 ? 's' : ''}
+                              </span>
+                            )}
+                            {item.latitud && item.longitud && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] font-bold inline-flex items-center gap-0.5">
+                                <CheckCircle2 className="w-2.5 h-2.5" /> Con Pin
+                              </span>
+                            )}
+                          </div>
+                          <h5 className="font-bold text-sm text-gray-900 dark:text-white truncate">{item.nombre}</h5>
+                          <div className="text-xs text-gray-500 flex items-center gap-3 flex-wrap">
+                            {item.telefono && (
+                              <span className="flex items-center gap-1 font-bold text-gray-700 dark:text-gray-300">
+                                <Phone className="w-3 h-3 text-sky-600" /> {item.telefono}
+                              </span>
+                            )}
+                            {item.whatsapp && (
+                              <span className="flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
+                                <MessageCircle className="w-3 h-3" /> {item.whatsapp}
+                              </span>
+                            )}
+                            <span className="flex items-center gap-1 truncate">
+                              <MapPin className="w-3 h-3 text-gray-400 shrink-0" /> {item.direccion}
                             </span>
-                          )}
-                          {item.urgencia && (
-                            <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-extrabold">
-                              URGENCIA
-                            </span>
-                          )}
-                          {Array.isArray(item.fotos) && item.fotos.length > 0 && (
-                            <span className="px-1.5 py-0.5 rounded bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 text-[10px] font-bold inline-flex items-center gap-0.5">
-                              <Images className="w-2.5 h-2.5" /> {item.fotos.length} foto{item.fotos.length > 1 ? 's' : ''}
-                            </span>
-                          )}
-                          {item.latitud && item.longitud && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 text-[10px] font-bold inline-flex items-center gap-0.5">
-                              <CheckCircle2 className="w-2.5 h-2.5" /> Con Pin
-                            </span>
+                          </div>
+                          {item.horarios && (
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-emerald-600 shrink-0" /> {item.horarios}
+                            </p>
                           )}
                         </div>
-                        <h5 className="font-bold text-sm text-gray-900 dark:text-white truncate">{item.nombre}</h5>
-                        <div className="text-xs text-gray-500 flex items-center gap-3 flex-wrap">
-                          {item.telefono && (
-                            <span className="flex items-center gap-1 font-bold text-gray-700 dark:text-gray-300">
-                              <Phone className="w-3 h-3 text-sky-600" /> {item.telefono}
-                            </span>
-                          )}
-                          {item.whatsapp && (
-                            <span className="flex items-center gap-1 font-bold text-emerald-600 dark:text-emerald-400">
-                              <MessageCircle className="w-3 h-3" /> {item.whatsapp}
-                            </span>
-                          )}
-                          <span className="flex items-center gap-1 truncate">
-                            <MapPin className="w-3 h-3 text-gray-400 shrink-0" /> {item.direccion}
-                          </span>
-                        </div>
-                        {item.horarios && (
-                          <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1">
-                            <Clock className="w-3 h-3 text-emerald-600 shrink-0" /> {item.horarios}
-                          </p>
-                        )}
-                      </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => setQrItem(item)}
-                          className="p-2 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 rounded-xl transition"
-                          title="Generar Cartel QR"
-                        >
-                          <QrCode className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleEdit(item)}
-                          className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl transition"
-                          title="Editar"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(item.id, item.nombre)}
-                          className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition"
-                          title="Eliminar"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setQrItem(item)}
+                            className="p-2 text-purple-600 hover:bg-purple-50 dark:hover:bg-purple-950/40 rounded-xl transition"
+                            title="Generar Cartel QR"
+                          >
+                            <QrCode className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(item)}
+                            className="p-2 text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 rounded-xl transition"
+                            title="Editar"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(item.id, item.nombre)}
+                            className="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-xl transition"
+                            title="Eliminar"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

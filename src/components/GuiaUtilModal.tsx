@@ -5,6 +5,7 @@ import { getCachedData, setCachedData } from '@/lib/offlineStore';
 import { GuiaUtilItem } from '@/types/database.types';
 import { CartelQrModal } from '@/components/CartelQrModal';
 import { DOMINIO_QR, slugLimpio } from '@/lib/rutasQr';
+import { estaAbiertoGuiaAhora, type FranjaHorarioGuia } from '@/lib/horariosGuia';
 import {
   X,
   Phone,
@@ -38,6 +39,7 @@ export interface GuiaItem extends GuiaUtilItem {
   fotos?: string[] | null;
   es_24hs?: boolean;
   horarios?: string | null;
+  franjas_horarias?: FranjaHorarioGuia[] | null;
 }
 
 interface GuiaUtilModalProps {
@@ -92,12 +94,10 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
   const [loading, setLoading] = useState(true);
   const [categoriaActiva, setCategoriaActiva] = useState('Todas');
   const [solo24hs, setSolo24hs] = useState(false);
+  const [soloAbiertoAhora, setSoloAbiertoAhora] = useState(false);
 
-  // Vista de Ficha seleccionada
   const [fichaSeleccionada, setFichaSeleccionada] = useState<GuiaItem | null>(initialItem);
   const [fotoActivaIdx, setFotoActivaIdx] = useState(0);
-
-  // Item seleccionado para el Modal de Cartel QR
   const [qrItem, setQrItem] = useState<GuiaItem | null>(null);
 
   const actualizarGuiaParam = (guiaId: string | null) => {
@@ -110,14 +110,12 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
     setSearchParams(next, { replace: true });
   };
 
-  // Si llega ?guia=... en la URL, asegurar que el modal se abra
   useEffect(() => {
     if (guiaParam && !isOpen && onOpenFromUrl) {
       onOpenFromUrl();
     }
   }, [guiaParam, isOpen, onOpenFromUrl]);
 
-  // Sincronizar initialItem si viene por props
   useEffect(() => {
     if (initialItem) {
       setFichaSeleccionada(initialItem);
@@ -125,7 +123,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
     }
   }, [initialItem]);
 
-  // Cargar listado cuando se abre el modal o cuando llega ?guia=...
   useEffect(() => {
     if (!isOpen && !guiaParam) {
       setQrItem(null);
@@ -138,7 +135,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
       setLoading(true);
       let lista: GuiaItem[] = [];
 
-      // 1. Intentar primero con caché local para apertura instantánea
       const gLocal = await getCachedData<GuiaItem[]>('guia_util_global');
       if (!cancelado && gLocal && gLocal.length > 0) {
         lista = gLocal;
@@ -152,7 +148,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
         }
       }
 
-      // 2. Actualizar desde Supabase si hay conexión
       if (navigator.onLine) {
         try {
           const { data, error } = await supabase
@@ -172,7 +167,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
         }
       }
 
-      // 3. Resolver la ficha pedida por ?guia= con la lista definitiva
       if (!cancelado && guiaParam && lista.length > 0 && !initialItem) {
         const encontrada = buscarItemGuia(lista, guiaParam);
         if (encontrada) {
@@ -225,13 +219,15 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
   const itemsFiltrados = items.filter((i) => {
     const matchCat = categoriaActiva === 'Todas' || i.categoria === categoriaActiva;
     const match24 = !solo24hs || Boolean(i.es_24hs);
-    return matchCat && match24;
+    const matchAbierto = !soloAbiertoAhora || estaAbiertoGuiaAhora(i);
+    return matchCat && match24 && matchAbierto;
   });
 
   const contarPorCategoria = (cat: string) =>
     cat === 'Todas' ? items.length : items.filter((i) => i.categoria === cat).length;
 
   const total24hs = items.filter((i) => Boolean(i.es_24hs)).length;
+  const totalAbiertosAhora = items.filter((i) => estaAbiertoGuiaAhora(i)).length;
 
   const getCategoriaIcon = (cat: string) => {
     switch (cat) {
@@ -271,7 +267,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
     actualizarGuiaParam(null);
   };
 
-  // Mientras carga desde QR (?guia=...) y todavía no se resolvió la ficha, mostrar loader directo
   if (guiaParam && !fichaSeleccionada && loading) {
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -285,9 +280,9 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
     );
   }
 
-  // RENDER DE FICHA DETALLADA DEL LUGAR
   if (fichaSeleccionada) {
     const fotos = Array.isArray(fichaSeleccionada.fotos) ? fichaSeleccionada.fotos : [];
+    const abiertoFicha = estaAbiertoGuiaAhora(fichaSeleccionada);
     const waUrl = fichaSeleccionada.whatsapp
       ? formatWhatsAppUrl(fichaSeleccionada.whatsapp, fichaSeleccionada.nombre)
       : '';
@@ -302,7 +297,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
       <>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="bg-white dark:bg-gray-800 rounded-3xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-            {/* HEADER FICHA */}
             <div className="bg-gradient-to-r from-sky-600 to-blue-700 p-4 sm:p-5 text-white flex justify-between items-center gap-3 shrink-0">
               <button
                 type="button"
@@ -332,7 +326,6 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
               </div>
             </div>
 
-            {/* CONTENIDO FICHA */}
             <div className="p-5 overflow-y-auto flex-1 space-y-5">
               {fotos.length > 0 && (
                 <div className="space-y-2.5">
@@ -406,6 +399,11 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
                   {fichaSeleccionada.es_24hs && (
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">
                       24 HS
+                    </span>
+                  )}
+                  {abiertoFicha && !fichaSeleccionada.es_24hs && (
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                      ABIERTO AHORA
                     </span>
                   )}
                   {fichaSeleccionada.urgencia && (
@@ -540,18 +538,33 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
               </select>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setSolo24hs((prev) => !prev)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition shrink-0 ${
-                solo24hs
-                  ? 'bg-emerald-600 text-white shadow-sm'
-                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:border-emerald-500'
-              }`}
-            >
-              <Clock className="w-3.5 h-3.5" />
-              24 hs ({total24hs})
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setSoloAbiertoAhora((prev) => !prev)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition shrink-0 ${
+                  soloAbiertoAhora
+                    ? 'bg-sky-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:border-sky-500'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                Abierto ahora ({totalAbiertosAhora})
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setSolo24hs((prev) => !prev)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 transition shrink-0 ${
+                  solo24hs
+                    ? 'bg-emerald-600 text-white shadow-sm'
+                    : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 hover:border-emerald-500'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5" />
+                24 hs ({total24hs})
+              </button>
+            </div>
           </div>
 
           <div className="p-5 overflow-y-auto flex-1 space-y-3">
@@ -562,12 +575,13 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
             ) : itemsFiltrados.length === 0 ? (
               <div className="text-center py-12 text-gray-500 space-y-1">
                 <p className="font-bold text-sm">No hay teléfonos cargados con este filtro</p>
-                <p className="text-xs">Probá cambiar de rubro o desactivar el filtro de 24 hs.</p>
+                <p className="text-xs">Probá cambiar de rubro o desactivar los filtros de horario.</p>
               </div>
             ) : (
               itemsFiltrados.map((item) => {
                 const waUrl = item.whatsapp ? formatWhatsAppUrl(item.whatsapp, item.nombre) : '';
                 const fotos = Array.isArray(item.fotos) ? item.fotos : [];
+                const abiertoAhora = estaAbiertoGuiaAhora(item);
 
                 return (
                   <div
@@ -606,6 +620,11 @@ export const GuiaUtilModal: React.FC<GuiaUtilModalProps> = ({
                           {item.es_24hs && (
                             <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-600 text-white">
                               24 HS
+                            </span>
+                          )}
+                          {abiertoAhora && !item.es_24hs && (
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
+                              ABIERTO AHORA
                             </span>
                           )}
                           {item.urgencia && (
