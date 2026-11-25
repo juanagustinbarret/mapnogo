@@ -149,6 +149,7 @@ export const HomeExplorerPage: React.FC = () => {
   const [soloMejorPuntaje, setSoloMejorPuntaje] = useState(false);
   const [soloNuevos, setSoloNuevos] = useState(false);
   const [soloNocturno, setSoloNocturno] = useState(false);
+  const [solo24Hs, setSolo24Hs] = useState(false);
   const [soloEmprendimientos, setSoloEmprendimientos] = useState(emprendimientosParam);
 
   useEffect(() => {
@@ -184,7 +185,6 @@ export const HomeExplorerPage: React.FC = () => {
   const [modalGuiaUtilOpen, setModalGuiaUtilOpen] = useState(Boolean(guiaParam));
   const [guiaUtilSeleccionada, setGuiaUtilSeleccionada] = useState<GuiaUtilItem | null>(null);
 
-  // Abrir automáticamente la ficha de Guía Útil si se escaneó un QR con ?guia=<id>
   useEffect(() => {
     if (!guiaParam) return;
     setModalGuiaUtilOpen(true);
@@ -521,6 +521,7 @@ export const HomeExplorerPage: React.FC = () => {
     busqueda: search,
     rubroId: selectedRubro,
     soloAbiertos,
+    solo24Hs,
     soloDelivery,
     soloFarmaciasTurno,
     conMomentoDelivery: momentoDelivery !== null,
@@ -786,6 +787,7 @@ export const HomeExplorerPage: React.FC = () => {
     soloEmprendimientos ||
     selectedRubro !== '' ||
     soloAbiertos ||
+    solo24Hs ||
     soloNocturno ||
     soloDelivery ||
     momentoDelivery !== null ||
@@ -1136,7 +1138,7 @@ export const HomeExplorerPage: React.FC = () => {
 
         <div className="pt-3 border-t border-gray-100 dark:border-gray-700/60 w-full space-y-2.5">
           <div className="px-4 space-y-2.5">
-            {/* ABIERTO AHORA, NOCHE Y DELIVERY */}
+            {/* ABIERTO AHORA, 24 HS, NOCHE Y DELIVERY */}
             <div className="flex flex-wrap items-center gap-2">
               <button
                 onClick={() => {
@@ -1153,6 +1155,25 @@ export const HomeExplorerPage: React.FC = () => {
                 }`}
               >
                 <Clock className="w-3.5 h-3.5" /> Abierto Ahora
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const proximo = !solo24Hs;
+                  if (proximo && !soloEstacionesServicio && !soloClinicas) {
+                    limpiarFiltrosGuia();
+                  }
+                  setSolo24Hs(proximo);
+                }}
+                aria-pressed={solo24Hs}
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl transition flex items-center gap-1.5 shrink-0 ${
+                  solo24Hs
+                    ? 'bg-teal-600 text-white shadow-sm ring-2 ring-teal-400'
+                    : 'bg-gray-100 dark:bg-gray-700/80 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'
+                }`}
+              >
+                <Clock className="w-3.5 h-3.5 text-teal-500" /> 24 hs
               </button>
 
               <button
@@ -1840,6 +1861,8 @@ export const HomeExplorerPage: React.FC = () => {
                   ? 'Mostrando puntos de Guía Útil en el mapa'
                   : soloEmprendimientos
                   ? 'No se encontraron emprendimientos con esos filtros'
+                  : solo24Hs
+                  ? 'No hay comercios de 24 hs cargados con esos filtros'
                   : soloAbiertos
                   ? 'No hay negocios abiertos en este momento'
                   : soloNocturno

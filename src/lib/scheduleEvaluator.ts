@@ -8,6 +8,68 @@ export interface StatusHorarioResult {
 
 const MINUTOS_CIERRA_PRONTO = 30;
 
+function esRango24Hs(apertura: string, cierre: string): boolean {
+  const a = String(apertura ?? '').slice(0, 5).trim();
+  const c = String(cierre ?? '').slice(0, 5).trim();
+
+  if (!a || !c) return false;
+
+  // 00:00 a 00:00, 00:00 a 23:59 o 00:00 a 24:00
+  if (a === '00:00' && (c === '00:00' || c === '23:59' || c === '24:00')) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Detecta si un comercio o ítem atiende las 24 horas (por horarios cargados
+ * o por texto/flags de 24 hs).
+ */
+export function esHorario24Hs(
+  horarios?: HorarioAtencion[] | null,
+  extra?: {
+    es_24hs?: boolean | null;
+    horario_texto?: string | null;
+    descripcion_corta?: string | null;
+    servicios?: string[] | null;
+  }
+): boolean {
+  if (extra?.es_24hs === true) return true;
+
+  if (Array.isArray(horarios) && horarios.length > 0) {
+    const activos = horarios.filter((h) => h && h.activo);
+    if (activos.some((h) => esRango24Hs(h.hora_apertura, h.hora_cierre))) {
+      return true;
+    }
+
+    // Si tiene turnos activos todos los días (0..6) cubriendo 00:00 a 23:59/00:00
+    const diasCubiertos = new Set<number>();
+    for (const h of activos) {
+      if (esRango24Hs(h.hora_apertura, h.hora_cierre)) {
+        diasCubiertos.add(Number(h.dia_semana));
+      }
+    }
+    if (diasCubiertos.size >= 7) return true;
+  }
+
+  const textoCombinado = [
+    extra?.horario_texto ?? '',
+    extra?.descripcion_corta ?? '',
+    ...(Array.isArray(extra?.servicios) ? extra.servicios : []),
+  ]
+    .join(' ')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+
+  if (!textoCombinado.trim()) return false;
+
+  return /\b24\s*hs\b|\b24\s*h\b|\b24\s*horas\b|\b24hs\b|00:00\s*[-–aA]\s*(24:00|23:59|00:00)/.test(
+    textoCombinado
+  );
+}
+
 /**
  * ¿Está abierto el comercio? Siempre en hora de Argentina.
  *

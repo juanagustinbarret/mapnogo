@@ -1,6 +1,11 @@
 // src/lib/filtrosAvanzados.ts
 import type { HorarioAtencion } from '@/types/database.types';
-import { evaluarEstadoHorario, estaAbierto, type StatusHorarioResult } from '@/lib/scheduleEvaluator';
+import {
+  esHorario24Hs,
+  evaluarEstadoHorario,
+  estaAbierto,
+  type StatusHorarioResult,
+} from '@/lib/scheduleEvaluator';
 import { categoriaDeRubro } from '@/lib/catalogoRubros';
 import { normalizarTexto } from '@/lib/filtrosComercios';
 
@@ -8,6 +13,7 @@ export interface FiltrosMapa {
   busqueda: string;
   rubroId: string;
   soloAbiertos: boolean;
+  solo24Hs?: boolean;
   soloDelivery: boolean;
   soloFarmaciasTurno: boolean;
   conMomentoDelivery?: boolean;
@@ -44,7 +50,7 @@ export function tieneHorarioNocturno(horarios: HorarioAtencion[]): boolean {
     const cierre = String(h.hora_cierre).slice(0, 5);
 
     // Caso 24 horas continuas
-    if (apertura === '00:00' && (cierre === '23:59' || cierre === '00:00')) {
+    if (apertura === '00:00' && (cierre === '23:59' || cierre === '00:00' || cierre === '24:00')) {
       return true;
     }
 
@@ -59,6 +65,15 @@ export function tieneHorarioNocturno(horarios: HorarioAtencion[]): boolean {
     }
 
     return false;
+  });
+}
+
+export function comercioEs24Hs(comercio: any): boolean {
+  return esHorario24Hs(comercio?.horarios || [], {
+    es_24hs: comercio?.es_24hs,
+    horario_texto: comercio?.horario_texto,
+    descripcion_corta: comercio?.descripcion_corta,
+    servicios: comercio?.servicios,
   });
 }
 
@@ -106,6 +121,9 @@ export function filtrarComerciosMapa(
     if (filtros.soloConOfertas && !c.tieneOfertas) return false;
     if (filtros.soloMejorPuntaje && !tieneBuenPuntaje(c.puntajeNogoyork)) return false;
     if (filtros.soloNuevos && !esNuevo(c.created_at, ahora)) return false;
+
+    // Filtro 24 hs
+    if (filtros.solo24Hs && !comercioEs24Hs(c)) return false;
 
     // 5. Filtro Nocturno (20hs+)
     if (filtros.soloNocturno && !tieneHorarioNocturno(c.horarios || [])) return false;
