@@ -1,13 +1,22 @@
 export interface FranjaHorarioGuia {
-  dia: number; // 0 = Domingo, 1 = Lunes, 2 = Martes, 3 = Miércoles, 4 = Jueves, 5 = Viernes, 6 = Sábado
-  apertura: string; // "HH:MM", ej. "08:00"
-  cierre: string; // "HH:MM", ej. "20:00"
+  dia?: number; // 0 = Domingo, 1 = Lunes, 2 = Martes, 3 = Miércoles, 4 = Jueves, 5 = Viernes, 6 = Sábado
+  dia_semana?: number;
+  apertura?: string; // "HH:MM", ej. "08:00"
+  hora_apertura?: string;
+  cierre?: string; // "HH:MM", ej. "20:00"
+  hora_cierre?: string;
 }
 
 export interface GuiaConHorarios {
   es_24hs?: boolean | string | null;
   horarios?: string | null;
-  franjas_horarias?: FranjaHorarioGuia[] | null;
+  franjas_horarias?: FranjaHorarioGuia[] | string | null;
+}
+
+export interface FranjaNormalizada {
+  dia: number;
+  apertura: string;
+  cierre: string;
 }
 
 export const TODOS_LOS_DIAS = [0, 1, 2, 3, 4, 5, 6];
@@ -25,13 +34,27 @@ function horaAMinutos(hhmm: string): number | null {
   return h * 60 + m;
 }
 
+function resolverDia(f: FranjaHorarioGuia): number | null {
+  const raw = f.dia !== undefined ? f.dia : f.dia_semana;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 6 ? n : null;
+}
+
+function resolverApertura(f: FranjaHorarioGuia): string {
+  return String(f.apertura ?? f.hora_apertura ?? '').trim();
+}
+
+function resolverCierre(f: FranjaHorarioGuia): string {
+  return String(f.cierre ?? f.hora_cierre ?? '').trim();
+}
+
 export function es24hsFlag(valor: unknown): boolean {
   if (valor === true) return true;
   if (typeof valor === 'string' && valor.trim().toLowerCase() === 'true') return true;
   return false;
 }
 
-export function crearFranjas24hsTodosLosDias(): FranjaHorarioGuia[] {
+export function crearFranjas24hsTodosLosDias(): FranjaNormalizada[] {
   return TODOS_LOS_DIAS.map((dia) => ({
     dia,
     apertura: '00:00',
@@ -40,17 +63,56 @@ export function crearFranjas24hsTodosLosDias(): FranjaHorarioGuia[] {
 }
 
 export function tieneFranjas24hsTodosLosDias(
-  franjas: FranjaHorarioGuia[] | null | undefined
+  franjas: FranjaHorarioGuia[] | string | null | undefined
 ): boolean {
-  if (!Array.isArray(franjas)) return false;
+  const normalizadas = extraerFranjasValidas(franjas);
+  if (normalizadas.length === 0) return false;
+
   return TODOS_LOS_DIAS.every((dia) =>
-    franjas.some(
+    normalizadas.some(
       (f) =>
-        Number(f.dia) === dia &&
-        f.apertura.slice(0, 5) === '00:00' &&
-        (f.cierre.slice(0, 5) === '23:59' || f.cierre.slice(0, 5) === '00:00')
+        f.dia === dia &&
+        f.apertura === '00:00' &&
+        (f.cierre === '23:59' || f.cierre === '00:00')
     )
   );
+}
+
+function extraerFranjasValidas(
+  rawFranjas: FranjaHorarioGuia[] | string | null | undefined
+): FranjaNormalizada[] {
+  let parsed: unknown = rawFranjas;
+
+  if (typeof rawFranjas === 'string') {
+    const trimmed = rawFranjas.trim();
+    if (!trimmed) return [];
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      return [];
+    }
+  }
+
+  if (!Array.isArray(parsed)) return [];
+
+  const resultado: FranjaNormalizada[] = [];
+  for (const item of parsed) {
+    if (!item || typeof item !== 'object') continue;
+    const f = item as FranjaHorarioGuia;
+    const dia = resolverDia(f);
+    const aperturaRaw = resolverApertura(f);
+    const cierreRaw = resolverCierre(f);
+    if (dia === null) continue;
+    if (horaAMinutos(aperturaRaw) === null || horaAMinutos(cierreRaw) === null) continue;
+
+    resultado.push({
+      dia,
+      apertura: aperturaRaw.slice(0, 5).padStart(5, '0'),
+      cierre: cierreRaw.slice(0, 5).padStart(5, '0'),
+    });
+  }
+
+  return resultado;
 }
 
 export function obtenerContextoArgentina(ahora: Date = new Date()): {
@@ -89,21 +151,19 @@ export function estaAbiertoGuiaAhora(
 ): boolean {
   if (es24hsFlag(item.es_24hs)) return true;
 
-  const franjas = Array.isArray(item.franjas_horarias) ? item.franjas_horarias : [];
+  const franjas = extraerFranjasValidas(item.franjas_horarias);
   if (franjas.length === 0) return false;
 
   const { diaSemana, minutosActuales } = obtenerContextoArgentina(ahora);
   const diaAnterior = (diaSemana + 6) % 7;
 
   const abiertoHoy = franjas.some(
-    (f) =>
-      Number(f.dia) === diaSemana &&
-      franjaCubreMinutos(f.apertura, f.cierre, minutosActuales)
+    (f) => f.dia === diaSemana && franjaCubreMinutos(f.apertura, f.cierre, minutosActuales)
   );
   if (abiertoHoy) return true;
 
   const abiertoDesdeAyer = franjas.some((f) => {
-    if (Number(f.dia) !== diaAnterior) return false;
+    if (f.dia !== diaAnterior) return false;
     const ap = horaAMinutos(f.apertura);
     const ci = horaAMinutos(f.cierre);
     if (ap === null || ci === null || ci >= ap) return false;
@@ -114,24 +174,20 @@ export function estaAbiertoGuiaAhora(
 }
 
 export function formatearFranjasLegibles(
-  franjas: FranjaHorarioGuia[] | null | undefined,
+  franjas: FranjaHorarioGuia[] | string | null | undefined,
   es24hs?: boolean | string | null
 ): string {
   if (es24hsFlag(es24hs)) return 'Atención las 24 hs';
-  if (!Array.isArray(franjas) || franjas.length === 0) return '';
 
-  const validas = franjas.filter(
-    (f) => horaAMinutos(f.apertura) !== null && horaAMinutos(f.cierre) !== null
-  );
+  const validas = extraerFranjasValidas(franjas);
   if (validas.length === 0) return '';
 
   const porDia = new Map<number, string[]>();
   for (const f of validas) {
-    const d = Number(f.dia);
-    const rango = `${f.apertura.slice(0, 5)} a ${f.cierre.slice(0, 5)}`;
-    const lista = porDia.get(d) ?? [];
+    const rango = `${f.apertura} a ${f.cierre}`;
+    const lista = porDia.get(f.dia) ?? [];
     if (!lista.includes(rango)) lista.push(rango);
-    porDia.set(d, lista);
+    porDia.set(f.dia, lista);
   }
 
   const entradas = Array.from(porDia.entries())

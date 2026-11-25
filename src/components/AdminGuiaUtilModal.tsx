@@ -79,6 +79,26 @@ export const CATEGORIAS_GUIA_UTIL = [
   'Iglesias y Culto',
 ] as const;
 
+const leerHoraFranja = (
+  f: FranjaHorarioGuia | undefined,
+  campo: 'apertura' | 'cierre',
+  fallback: string
+): string => {
+  if (!f) return fallback;
+  const raw =
+    campo === 'apertura'
+      ? f.apertura ?? f.hora_apertura
+      : f.cierre ?? f.hora_cierre;
+  return typeof raw === 'string' && raw.trim() ? raw.trim().slice(0, 5) : fallback;
+};
+
+const leerDiaFranja = (f: FranjaHorarioGuia | undefined, fallback = 1): number => {
+  if (!f) return fallback;
+  const raw = f.dia !== undefined ? f.dia : f.dia_semana;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 && n <= 6 ? n : fallback;
+};
+
 export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
   isOpen,
   onClose,
@@ -139,8 +159,8 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
     setHorarios(item.horarios || (marcado24 ? 'Atención las 24 hs' : ''));
     setFranjas(franjasItem);
     if (franjasItem[0]) {
-      setAperturaNueva(franjasItem[0].apertura.slice(0, 5));
-      setCierreNueva(franjasItem[0].cierre.slice(0, 5));
+      setAperturaNueva(leerHoraFranja(franjasItem[0], 'apertura', '08:00'));
+      setCierreNueva(leerHoraFranja(franjasItem[0], 'cierre', '13:00'));
     }
     setDescripcion(item.descripcion || '');
     setFotos(Array.isArray(item.fotos) ? item.fotos.slice(0, MAX_FOTOS) : []);
@@ -320,13 +340,15 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
   const copiarHorarioALunesAViernes = () => {
     if (!aperturaNueva || !cierreNueva) return;
     const base = tieneFranjas24hsTodosLosDias(franjas) ? [] : franjas;
-    const sinLunVie = base.filter((f) => !DIAS_LUN_A_VIE.includes(Number(f.dia)));
+    const sinLunVie = base.filter((f) => !DIAS_LUN_A_VIE.includes(leerDiaFranja(f, -1)));
     const franjasLunVie: FranjaHorarioGuia[] = DIAS_LUN_A_VIE.map((dia) => ({
       dia,
       apertura: aperturaNueva,
       cierre: cierreNueva,
     }));
-    const actualizada = [...sinLunVie, ...franjasLunVie].sort((a, b) => a.dia - b.dia);
+    const actualizada = [...sinLunVie, ...franjasLunVie].sort(
+      (a, b) => leerDiaFranja(a) - leerDiaFranja(b)
+    );
     setFranjas(actualizada);
     setEs24hs(false);
     setHorarios(formatearFranjasLegibles(actualizada, false));
@@ -713,22 +735,27 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
 
                 {franjas.length > 0 ? (
                   <div className="flex flex-wrap gap-1.5 pt-1">
-                    {franjas.map((f, idx) => (
-                      <span
-                        key={`${f.dia}-${f.apertura}-${f.cierre}-${idx}`}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-[11px] font-bold text-sky-800 dark:text-sky-200"
-                      >
-                        {DIAS_CORTOS[f.dia] ?? f.dia} {f.apertura}–{f.cierre}
-                        <button
-                          type="button"
-                          onClick={() => quitarFranja(idx)}
-                          className="text-red-500 hover:text-red-700"
-                          aria-label="Quitar franja"
+                    {franjas.map((f, idx) => {
+                      const diaNum = leerDiaFranja(f, 0);
+                      const ap = leerHoraFranja(f, 'apertura', '00:00');
+                      const ci = leerHoraFranja(f, 'cierre', '23:59');
+                      return (
+                        <span
+                          key={`${diaNum}-${ap}-${ci}-${idx}`}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800 text-[11px] font-bold text-sky-800 dark:text-sky-200"
                         >
-                          <X className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
+                          {DIAS_CORTOS[diaNum] ?? diaNum} {ap}–{ci}
+                          <button
+                            type="button"
+                            onClick={() => quitarFranja(idx)}
+                            className="text-red-500 hover:text-red-700"
+                            aria-label="Quitar franja"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      );
+                    })}
                   </div>
                 ) : (
                   <p className="text-[11px] text-gray-400">
