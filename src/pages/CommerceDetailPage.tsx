@@ -346,7 +346,7 @@ export const CommerceDetailPage: React.FC = () => {
       nombre_usuario: nombreResena.trim(),
       estrellas: estrellasResena,
       comentario: comentarioResena.trim(),
-      estado: 'aprobado'
+      estado: 'pendiente',
     });
 
     setGuardandoResena(false);
@@ -359,7 +359,7 @@ export const CommerceDetailPage: React.FC = () => {
       setNombreResena('');
       setComentarioResena('');
       setEstrellasResena(5);
-      alert('¡Gracias por tu opinión!');
+      alert('¡Gracias por tu opinión! Tu reseña quedó pendiente de aprobación y se publicará a la brevedad.');
       fetchResenas(comercio.id);
     }
   };

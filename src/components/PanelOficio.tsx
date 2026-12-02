@@ -41,6 +41,31 @@ const MEDIOS_PAGO_OPCIONES = [
   'Tarjeta de Crédito',
 ];
 
+const TIPOS_IMAGEN_PERMITIDOS: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+const MAX_TAMANO_IMAGEN_BYTES = 5 * 1024 * 1024; // 5 MB
+
+const validarImagenOficio = (file: File): string | null => {
+  if (!TIPOS_IMAGEN_PERMITIDOS[file.type]) {
+    alert('Formato no permitido. Subí únicamente imágenes JPG, PNG o WebP.');
+    return null;
+  }
+  if (file.size > MAX_TAMANO_IMAGEN_BYTES) {
+    alert('La imagen supera el límite de 5 MB. Comprimila antes de subirla.');
+    return null;
+  }
+  return TIPOS_IMAGEN_PERMITIDOS[file.type];
+};
+
+const generarIdUnico = (): string =>
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID().slice(0, 8)
+    : Math.random().toString(36).slice(2, 10);
+
 export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignOut }) => {
   const { user } = useAuth();
   const [oficio, setOficio] = useState<Oficio>(oficioInicial);
@@ -164,14 +189,19 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const ext = validarImagenOficio(file);
+    if (!ext) {
+      e.target.value = '';
+      return;
+    }
+
     setSubiendoAvatar(true);
     try {
-      const ext = file.name.split('.').pop() || 'jpg';
-      const filePath = `oficios/${oficio.id}/perfil_${Date.now()}.${ext}`;
+      const filePath = `oficios/${oficio.id}/perfil_${Date.now()}_${generarIdUnico()}.${ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from('comercios')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file, { contentType: file.type, upsert: false });
 
       if (uploadError) throw uploadError;
 
@@ -204,17 +234,23 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
 
     if (galeria.length >= 8) {
       alert('Podés subir hasta 8 fotos de tus trabajos.');
+      e.target.value = '';
+      return;
+    }
+
+    const ext = validarImagenOficio(file);
+    if (!ext) {
+      e.target.value = '';
       return;
     }
 
     setSubiendoFoto(true);
     try {
-      const ext = file.name.split('.').pop() || 'jpg';
-      const filePath = `oficios/${oficio.id}/trabajo_${Date.now()}.${ext}`;
+      const filePath = `oficios/${oficio.id}/trabajo_${Date.now()}_${generarIdUnico()}.${ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from('comercios')
-        .upload(filePath, file, { upsert: true });
+        .upload(filePath, file, { contentType: file.type, upsert: false });
 
       if (uploadError) throw uploadError;
 
@@ -292,7 +328,7 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
               <Camera className="w-3.5 h-3.5" />
               <input
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 disabled={subiendoAvatar}
                 onChange={handleSubirAvatar}
                 className="hidden"
@@ -662,7 +698,7 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
               Fotos de Trabajos Realizados ({galeria.length}/8)
             </h3>
             <p className="text-xs text-gray-500">
-              Subí fotos de tus instalaciones, reparaciones o trabajos terminados.
+              Subí fotos de tus instalaciones, reparaciones o trabajos terminados (JPG, PNG o WebP hasta 5 MB).
             </p>
           </div>
 
@@ -671,7 +707,7 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
             {subiendoFoto ? 'Subiendo...' : 'Subir Foto'}
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               disabled={subiendoFoto || galeria.length >= 8}
               onChange={handleSubirFotoTrabajo}
               className="hidden"
