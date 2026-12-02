@@ -40,7 +40,7 @@ test('cómo llegar: Google Maps con el lugar en Nogoyá', () => {
 });
 
 test('link para compartir el evento', () => {
-  assert.equal(linkEvento('https://nogoyork.vercel.app/', 'e1'), 'https://nogoyork.vercel.app/?evento=e1');
+  assert.equal(linkEvento('https://nogoyork.com/', 'e1'), 'https://nogoyork.com/?evento=e1');
 });
 
 test('agendar: horario argentino pasado a UTC y textos escapados', () => {

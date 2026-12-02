@@ -31,7 +31,7 @@ export const VARIABLES: Record<string, DefinicionVariable> = {
   visitas: { clave: 'visitas', etiqueta: 'Visitas', ejemplo: '1.234' },
   consultas_whatsapp: { clave: 'consultas_whatsapp', etiqueta: 'Consultas por WhatsApp', ejemplo: '56' },
   como_llegar: { clave: 'como_llegar', etiqueta: '"Cómo llegar"', ejemplo: '78' },
-  link_panel: { clave: 'link_panel', etiqueta: 'Link al panel', ejemplo: 'https://nogoyork.vercel.app/panel' },
+  link_panel: { clave: 'link_panel', etiqueta: 'Link al panel', ejemplo: 'https://nogoyork.com/panel' },
 };
 
 /** Variables que tienen sentido en cada tipo de mensaje (son los chips del editor). */

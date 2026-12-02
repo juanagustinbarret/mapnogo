@@ -81,7 +81,7 @@ export const ComprobanteAlta: React.FC<{ datos: DatosAlta }> = ({ datos }) => {
         </ul>
 
         <p className="mt-3 font-semibold">{textoAceptacion()}</p>
-        <p className="mt-1">Texto completo: nogoyork.vercel.app/terminos</p>
+        <p className="mt-1">Texto completo: nogoyork.com/terminos</p>
 
         <div className="grid grid-cols-2 gap-4 mt-8 text-center">
           <div className="border-t border-gray-900 pt-1">Firma del titular</div>

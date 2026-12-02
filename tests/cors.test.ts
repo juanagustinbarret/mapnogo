@@ -13,13 +13,13 @@ test('origenesPermitidos: lista de la variable, sin espacios ni barra final; si 
 
 test('conCors: solo un origen permitido recibe Access-Control-Allow-Origin, nunca *', async () => {
   const permitidos = origenesPermitidos(undefined);
-  const ok = conCors(pedido('https://nogoyork.vercel.app'), respuesta(), permitidos);
-  assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://nogoyork.vercel.app');
+  const ok = conCors(pedido('https://nogoyork.com'), respuesta(), permitidos);
+  assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://nogoyork.com');
   assert.equal(ok.headers.get('Vary'), 'Origin');
   assert.equal(ok.status, 201);
   assert.equal(ok.headers.get('Access-Control-Allow-Methods'), 'POST, OPTIONS');
   assert.equal(await ok.text(), '{"ok":true}');
   assert.equal(conCors(pedido('https://sitio-malo.com'), respuesta(), permitidos).headers.get('Access-Control-Allow-Origin'), null);
-  assert.equal(conCors(pedido('https://nogoyork.vercel.app.sitio-malo.com'), respuesta(), permitidos).headers.get('Access-Control-Allow-Origin'), null);
+  assert.equal(conCors(pedido('https://nogoyork.com.sitio-malo.com'), respuesta(), permitidos).headers.get('Access-Control-Allow-Origin'), null);
   assert.equal(conCors(pedido(), respuesta(), permitidos).headers.get('Access-Control-Allow-Origin'), null, 'sin Origin (servidor a servidor) no hace falta');
 });

@@ -20,7 +20,7 @@ export const CONTACTO = {
   domicilio: '',
   horarioAtencion: 'de lunes a viernes de 9 a 17 h',
   ciudad: 'Nogoyá, Entre Ríos, Argentina',
-  sitio: 'https://nogoyork.vercel.app',
+  sitio: 'https://nogoyork.com',
 };
 
 export const ACTUALIZACION_LEGALES = '20/10/2026';

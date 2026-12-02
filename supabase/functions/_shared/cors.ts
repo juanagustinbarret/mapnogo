@@ -6,7 +6,7 @@
 // directo: eso lo hacen la sesión y los permisos de cada función. Sin dependencias.
 
 export const ORIGENES_POR_DEFECTO = [
-  'https://nogoyork.vercel.app',
+  'https://nogoyork.com',
   'https://mapnogo.vercel.app',
   'http://localhost:5173',
   'http://localhost:3000',

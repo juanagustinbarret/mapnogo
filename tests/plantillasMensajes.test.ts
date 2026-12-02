@@ -122,7 +122,7 @@ test('mensaje de métricas con la plantilla predeterminada y con una editada', (
     rango: { desde: '2026-10-01', hasta: '2026-10-31' },
     actual: { visitas: 1234, whatsapp: 1, comoLlegar: 78 },
     anterior: { visitas: 1100, whatsapp: 2, comoLlegar: 78 },
-    urlDetalle: 'https://nogoyork.vercel.app/panel?desde=2026-10-01&hasta=2026-10-31',
+    urlDetalle: 'https://nogoyork.com/panel?desde=2026-10-01&hasta=2026-10-31',
   };
   assert.equal(
     armarMensajeMetricas(datos).texto,
@@ -133,7 +133,7 @@ test('mensaje de métricas con la plantilla predeterminada y con una editada', (
       '💬 *1* consulta por WhatsApp (▼ 50 %)',
       '📍 *78* pedidos de "Cómo llegar" (= igual)',
       '',
-      'Mirá el detalle en tu panel: https://nogoyork.vercel.app/panel?desde=2026-10-01&hasta=2026-10-31',
+      'Mirá el detalle en tu panel: https://nogoyork.com/panel?desde=2026-10-01&hasta=2026-10-31',
       '¡Gracias por ser parte de NOGOYORK! 🙌',
     ].join('\n'),
   );

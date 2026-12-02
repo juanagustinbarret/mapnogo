@@ -16,7 +16,7 @@
 export const COORDENADAS_NOGOYA = { lat: -32.3942, lon: -59.7881 }; // MET Norway pide 4 decimales como máximo
 export const URL_MET_NOGOYA =
   `https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=${COORDENADAS_NOGOYA.lat}&lon=${COORDENADAS_NOGOYA.lon}`;
-export const USER_AGENT_CLIMA = 'NOGOYORK/1.0 (+https://nogoyork.vercel.app; juanagustinbarret@gmail.com)';
+export const USER_AGENT_CLIMA = 'NOGOYORK/1.0 (+https://nogoyork.com; juanagustinbarret@gmail.com)';
 export const ENDPOINT_CLIMA = '/api/clima';
 export const LICENCIA_MET = 'https://api.met.no/doc/License';
 // Cada cuánto se actualiza el pronóstico: el widget, la caché de la CDN y la

@@ -147,7 +147,7 @@ test('números en formato argentino y comparación', () => {
 
 test('link al detalle del panel', () => {
   assert.equal(
-    urlDetalleMetricas('https://nogoyork.vercel.app/', { desde: '2026-10-01', hasta: '2026-10-31' }),
-    'https://nogoyork.vercel.app/panel?desde=2026-10-01&hasta=2026-10-31',
+    urlDetalleMetricas('https://nogoyork.com/', { desde: '2026-10-01', hasta: '2026-10-31' }),
+    'https://nogoyork.com/panel?desde=2026-10-01&hasta=2026-10-31',
   );
 });
