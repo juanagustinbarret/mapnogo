@@ -21,12 +21,17 @@ export async function pedirComerciosConOfertas(): Promise<Set<string>> {
   return new Set((data ?? []).map((f: { comercio_id: string }) => f.comercio_id));
 }
 
-/** Puntaje de NOGOYORK de cada comercio, a partir de las reseñas (de a 1000 filas). */
+/** Puntaje de NOGOYORK de cada comercio, a partir de las reseñas aprobadas (de a 1000 filas). */
 export async function pedirPuntajes(): Promise<Record<string, PuntajePropio>> {
   const porComercio: Record<string, number[]> = {};
   const pagina = 1000;
   for (let desde = 0; ; desde += pagina) {
-    const { data, error } = await supabase.from('resenas').select('comercio_id, estrellas').order('id').range(desde, desde + pagina - 1);
+    const { data, error } = await supabase
+      .from('resenas')
+      .select('comercio_id, estrellas')
+      .eq('estado', 'aprobado')
+      .order('id')
+      .range(desde, desde + pagina - 1);
     if (error) throw error;
     for (const f of (data ?? []) as { comercio_id: string; estrellas: number }[]) (porComercio[f.comercio_id] ??= []).push(f.estrellas);
     if (!data || data.length < pagina) break;

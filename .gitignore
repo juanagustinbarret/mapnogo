@@ -9,7 +9,7 @@ dist
 supabase/.temp/
 .claude/
 backup*.sql
-*.sql
+nogoyork_*.sql
 *.dump
 *.backup
 desktop.ini

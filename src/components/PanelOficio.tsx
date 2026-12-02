@@ -66,6 +66,15 @@ const generarIdUnico = (): string =>
     ? crypto.randomUUID().slice(0, 8)
     : Math.random().toString(36).slice(2, 10);
 
+const eliminarArchivoDeBucketComercios = async (urlPublica?: string | null) => {
+  if (!urlPublica) return;
+  const marcadorBucket = '/storage/v1/object/public/comercios/';
+  const idx = urlPublica.indexOf(marcadorBucket);
+  if (idx === -1) return;
+  const storagePath = decodeURIComponent(urlPublica.slice(idx + marcadorBucket.length));
+  await supabase.storage.from('comercios').remove([storagePath]);
+};
+
 export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignOut }) => {
   const { user } = useAuth();
   const [oficio, setOficio] = useState<Oficio>(oficioInicial);
@@ -196,6 +205,7 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
     }
 
     setSubiendoAvatar(true);
+    const urlAnterior = fotoUrl;
     try {
       const filePath = `oficios/${oficio.id}/perfil_${Date.now()}_${generarIdUnico()}.${ext}`;
 
@@ -218,6 +228,7 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
 
       if (dbError) throw dbError;
 
+      await eliminarArchivoDeBucketComercios(urlAnterior);
       setFotoUrl(nuevaUrl);
       setOficio((prev) => ({ ...prev, foto_url: nuevaUrl }));
     } catch (err: any) {
@@ -288,10 +299,12 @@ export const PanelOficio: React.FC<PanelOficioProps> = ({ oficioInicial, onSignO
 
     if (error) {
       alert('No se pudo eliminar la foto.');
-    } else {
-      setGaleria(nuevasFotos);
-      setOficio((prev) => ({ ...prev, galeria_urls: nuevasFotos }));
+      return;
     }
+
+    await eliminarArchivoDeBucketComercios(urlAEliminar);
+    setGaleria(nuevasFotos);
+    setOficio((prev) => ({ ...prev, galeria_urls: nuevasFotos }));
   };
 
   const handleCompartirFicha = () => {

@@ -13,7 +13,12 @@ export function puntajeDeComercio(comercioId: string): Promise<PuntajePropio> {
   let pedido = yaConsultados.get(comercioId);
   if (!pedido) {
     pedido = Promise.resolve(
-      supabase.from('resenas').select('estrellas').eq('comercio_id', comercioId).limit(1000),
+      supabase
+        .from('resenas')
+        .select('estrellas')
+        .eq('comercio_id', comercioId)
+        .eq('estado', 'aprobado')
+        .limit(1000),
     ).then(({ data, error }) => {
       if (error) throw error;
       return calcularPuntaje((data ?? []).map((r: { estrellas: unknown }) => r.estrellas));
