@@ -55,7 +55,7 @@ export async function manejar(req: Request, entorno: Entorno): Promise<Response>
   };
   const guardar = (tabla: string, fila: Record<string, unknown>) =>
     rest(tabla, { method: 'POST', body: JSON.stringify(fila), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
-  const lista = (urls: string[]) => `(${urls.map((u) => `"${u}"`).join(',')})`;
+  const lista = (urls: string[]) => `(${urls.map((u) => `"${encodeURIComponent(u)}"`).join(',')})`;
 
   let leidos = 0;
   let pendientes = 0;
@@ -70,7 +70,10 @@ export async function manejar(req: Request, entorno: Entorno): Promise<Response>
     const guardados = ((await rest('alertas_smn_xml?select=url')) ?? []).map((f: { url: string }) => f.url) as string[];
     // Lo que ya no está en el feed se borra (el SMN lo reemplazó o venció)
     const viejos = guardados.filter((u) => !relevantes.includes(u));
-    if (viejos.length) await rest(`alertas_smn_xml?url=in.${encodeURIComponent(lista(viejos))}`, { method: 'DELETE' });
+    for (let i = 0; i < viejos.length; i += 40) {
+      const lote = viejos.slice(i, i + 40);
+      await rest(`alertas_smn_xml?url=in.${lista(lote)}`, { method: 'DELETE' });
+    }
 
     const nuevos = relevantes.filter((u) => !guardados.includes(u));
     pendientes = nuevos.length;
