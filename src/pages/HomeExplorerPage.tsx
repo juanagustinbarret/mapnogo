@@ -1164,11 +1164,16 @@ export const HomeExplorerPage: React.FC = () => {
       <div className="bg-gradient-to-r from-brand-600 to-emerald-700 rounded-3xl p-6 text-white shadow-xl flex flex-col md:flex-row justify-between items-start md:items-center gap-5">
         <div className="space-y-2">
           <div>
-            <h5 className="text-lg sm:text-xl font-black leading-snug">
+            <h1 className="text-lg sm:text-xl font-black leading-snug">
               {soloEmprendimientos
                 ? 'Emprendedores en Nogoyá'
-                : 'Tu ciudad conectada: comercios, emprendimientos y servicios.'}
-            </h5>
+                : 'NOGOYORK: mapa, guía útil y comercios de Nogoyá'}
+            </h1>
+            {!soloEmprendimientos && (
+              <p className="text-xs sm:text-sm text-emerald-50/95 mt-1">
+                Encontrá dónde comprar, qué hacer en Nogoyá, ofertas, oficios, emprendimientos y farmacias de turno.
+              </p>
+            )}
           </div>
 
           <div className="py-0.5">
@@ -2294,6 +2299,63 @@ export const HomeExplorerPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Bloque informativo y accesos directos (SEO local Nogoyá) */}
+      <section
+        aria-label="Guía rápida de Nogoyá"
+        className="bg-white dark:bg-gray-800 rounded-2xl p-5 border border-gray-200 dark:border-gray-700 text-xs text-gray-600 dark:text-gray-300 space-y-3"
+      >
+        <h2 className="text-sm font-extrabold text-gray-900 dark:text-white">
+          Guía útil, comercios y qué hacer en Nogoyá, Entre Ríos
+        </h2>
+        <p className="leading-relaxed">
+          En <strong>NOGOYORK</strong> tenés el mapa interactivo de Nogoyá para saber dónde
+          encontrar comercios abiertos ahora, delivery, ofertas del día, emprendimientos locales,
+          oficios, empleos, hospitales, policía, bomberos y farmacias de turno.
+        </p>
+        <nav aria-label="Secciones de Nogoyá" className="flex flex-wrap gap-2 pt-1">
+          <Link
+            to="/promociones"
+            className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-gray-600 font-bold text-gray-800 dark:text-gray-200 transition"
+          >
+            Ofertas en Nogoyá
+          </Link>
+          <Link
+            to="/emprendimientos"
+            className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-gray-600 font-bold text-gray-800 dark:text-gray-200 transition"
+          >
+            Emprendimientos en Nogoyá
+          </Link>
+          <Link
+            to="/oficios"
+            className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-gray-600 font-bold text-gray-800 dark:text-gray-200 transition"
+          >
+            Oficios y servicios
+          </Link>
+          <Link
+            to="/empleos"
+            className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-gray-600 font-bold text-gray-800 dark:text-gray-200 transition"
+          >
+            Empleos en Nogoyá
+          </Link>
+          <Link
+            to="/urgencias"
+            className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-gray-600 font-bold text-gray-800 dark:text-gray-200 transition"
+          >
+            Urgencias y teléfonos útiles
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setGuiaUtilSeleccionada(null);
+              setModalGuiaUtilOpen(true);
+            }}
+            className="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 transition"
+          >
+            Guía Útil Nogoyá
+          </button>
+        </nav>
+      </section>
     </div>
   );
 };

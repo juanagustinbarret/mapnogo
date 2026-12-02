@@ -7,42 +7,79 @@ export default async function handler(req, res) {
     process.env.SUPABASE_ANON_KEY ||
     process.env.VITE_SUPABASE_ANON_KEY;
 
-  // Páginas estáticas principales de la app
   const paginasEstaticas = [
     { loc: `${baseUrl}/`, changefreq: 'daily', priority: '1.0' },
+    { loc: `${baseUrl}/promociones`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${baseUrl}/emprendimientos`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${baseUrl}/oficios`, changefreq: 'daily', priority: '0.9' },
+    { loc: `${baseUrl}/empleos`, changefreq: 'daily', priority: '0.8' },
+    { loc: `${baseUrl}/urgencias`, changefreq: 'daily', priority: '0.8' },
   ];
 
   let urlsDinamicas = [];
 
   if (supabaseUrl && supabaseKey) {
+    const headers = {
+      apikey: supabaseKey,
+      Authorization: `Bearer ${supabaseKey}`,
+    };
+
     try {
-      // Ajustá el nombre de tu tabla ("comercios") y columnas ("id,slug,updated_at") si se llaman distinto
-      const response = await fetch(
-        `${supabaseUrl}/rest/v1/comercios?select=id,slug,updated_at&activo=eq.true`,
-        {
-          headers: {
-            apikey: supabaseKey,
-            Authorization: `Bearer ${supabaseKey}`,
-          },
-        }
-      );
+      const [resComercios, resOficios, resGuia] = await Promise.all([
+        fetch(
+          `${supabaseUrl}/rest/v1/comercios?select=slug,updated_at,created_at&aprobado=eq.true&habilitado_admin=eq.true`,
+          { headers }
+        ),
+        fetch(
+          `${supabaseUrl}/rest/v1/oficios?select=slug,updated_at,created_at&aprobado=eq.true&habilitado_admin=eq.true`,
+          { headers }
+        ),
+        fetch(
+          `${supabaseUrl}/rest/v1/guia_util?select=id,updated_at,created_at&visible=neq.false`,
+          { headers }
+        ),
+      ]);
 
-      if (response.ok) {
-        const registros = await response.json();
-        urlsDinamicas = registros.map((item) => {
-          // Ajustá esta ruta a la misma URL que usan tus QR / enlaces compartidos:
-          // Ejemplo A (con slug): `${baseUrl}/comercio/${item.slug}`
-          // Ejemplo B (con query param): `${baseUrl}/?comercio=${item.id}`
-          const identificador = item.slug || item.id;
-          const loc = `${baseUrl}/?comercio=${encodeURIComponent(identificador)}`;
-
-          return {
-            loc,
-            lastmod: item.updated_at ? new Date(item.updated_at).toISOString() : undefined,
+      if (resComercios.ok) {
+        const comercios = await resComercios.json();
+        for (const c of comercios) {
+          if (!c.slug) continue;
+          const fecha = c.updated_at || c.created_at;
+          urlsDinamicas.push({
+            loc: `${baseUrl}/comercio/${encodeURIComponent(c.slug)}`,
+            lastmod: fecha ? new Date(fecha).toISOString() : undefined,
             changefreq: 'weekly',
             priority: '0.8',
-          };
-        });
+          });
+        }
+      }
+
+      if (resOficios.ok) {
+        const oficios = await resOficios.json();
+        for (const o of oficios) {
+          if (!o.slug) continue;
+          const fecha = o.updated_at || o.created_at;
+          urlsDinamicas.push({
+            loc: `${baseUrl}/oficio/${encodeURIComponent(o.slug)}`,
+            lastmod: fecha ? new Date(fecha).toISOString() : undefined,
+            changefreq: 'weekly',
+            priority: '0.8',
+          });
+        }
+      }
+
+      if (resGuia.ok) {
+        const guia = await resGuia.json();
+        for (const g of guia) {
+          if (!g.id) continue;
+          const fecha = g.updated_at || g.created_at;
+          urlsDinamicas.push({
+            loc: `${baseUrl}/guia/${encodeURIComponent(g.id)}`,
+            lastmod: fecha ? new Date(fecha).toISOString() : undefined,
+            changefreq: 'monthly',
+            priority: '0.7',
+          });
+        }
       }
     } catch (error) {
       console.error('[sitemap] Error consultando Supabase:', error);

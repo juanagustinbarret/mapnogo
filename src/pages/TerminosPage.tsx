@@ -3,13 +3,10 @@ import { Link } from 'react-router-dom';
 import { LegalLayout, Lista, P, type SeccionLegal } from '@/components/LegalLayout';
 import { CONTACTO, nombreResponsable, textoContacto } from '@/lib/contacto';
 
-// Revisado el 20/10/2026 contra: Ley 24.240 de Defensa del Consumidor;
-// Código Civil y Comercial (arts. 984 a 989 y 1092 a 1122); Disposición
-// 377/2026 (cláusulas abusivas, reemplaza el anexo de la Res. 53/2003);
+// Revisado contra: Ley 24.240 de Defensa del Consumidor; Código Civil y
+// Comercial (arts. 984 a 989 y 1092 a 1122); Disposición 377/2026;
 // Disposición 954/2025 y Disposición 3/2026 (botones de baja y de
-// arrepentimiento); Res. 270/2020 y 271/2020 (información y contratos de
-// adhesión en comercio electrónico); Ley 25.326 de Datos Personales.
-// No es asesoramiento legal: conviene que lo revise un abogado.
+// arrepentimiento); Res. 270/2020 y 271/2020; Ley 25.326 de Datos Personales.
 
 const enlace = 'text-brand-600 hover:underline';
 
@@ -29,14 +26,14 @@ const SECCIONES: SeccionLegal[] = [
     contenido: (
       <>
         <P>
-          NOGOYORK es un directorio y mapa de comercios y servicios de Nogoyá y la zona. Muestra datos de contacto, horarios,
-          delivery, ofertas, novedades, eventos, la farmacia de turno, teléfonos útiles y el clima. NOGOYORK no vende
-          productos ni presta los servicios de los comercios: los da a conocer y facilita el contacto directo con ellos (por
-          ejemplo, por WhatsApp).
+          NOGOYORK es un directorio y mapa de comercios, emprendimientos, oficios y servicios de Nogoyá y la zona. Muestra
+          datos de contacto, horarios, delivery, ofertas, novedades, eventos, la farmacia de turno, teléfonos útiles y el
+          clima. NOGOYORK no vende productos ni presta los servicios de los comercios: los da a conocer y facilita el
+          contacto directo con ellos a través de los medios que cada comercio publica en su ficha.
         </P>
         <P>
-          <b>Responsable:</b> {datosDelProveedor()}. <b>Contacto:</b> {textoContacto()}. <b>Atención de consultas y
-          reclamos:</b> {CONTACTO.horarioAtencion}.
+          <b>Responsable:</b> {datosDelProveedor()}. <b>Contacto de soporte:</b> {textoContacto()}. <b>Atención de
+          consultas y reclamos:</b> {CONTACTO.horarioAtencion}.
         </P>
       </>
     ),
@@ -52,9 +49,9 @@ const SECCIONES: SeccionLegal[] = [
           muestran junto al formulario antes de enviarlo.
         </P>
         <P>
-          <b>Comercios.</b> La suscripción es un contrato que se acepta en forma expresa al darse de alta (por escrito, por
-          WhatsApp o en el panel), después de haber podido leer estas condiciones. Este texto es el modelo de ese contrato:
-          podés guardarlo o imprimirlo cuando quieras.
+          <b>Comercios y prestadores.</b> La suscripción es un contrato que se acepta en forma expresa al darse de alta
+          (por escrito, por mensaje directo en nuestros canales oficiales o en el panel), después de haber podido leer
+          estas condiciones. Este texto es el modelo de ese contrato: podés guardarlo o imprimirlo cuando quieras.
         </P>
         <P>
           Los datos personales se tratan según la <Link to="/privacidad" className={enlace}>Política de privacidad</Link>.
@@ -92,7 +89,7 @@ const SECCIONES: SeccionLegal[] = [
     titulo: 'Comercios: información que publican',
     contenido: (
       <>
-        <P>Cada comercio con cuenta se compromete a:</P>
+        <P>Cada comercio o prestador con cuenta se compromete a:</P>
         <Lista
           items={[
             'que sus datos (dirección, ubicación, horarios, delivery, precios, ofertas, fotos) sean verdaderos y estén actualizados;',
@@ -110,7 +107,7 @@ const SECCIONES: SeccionLegal[] = [
   },
   {
     id: 'suscripciones',
-    titulo: 'Suscripciones, precio y baja',
+    titulo: 'Suscripciones, precio y baja (Contratos de adhesión)',
     contenido: (
       <>
         <Lista
@@ -120,13 +117,11 @@ const SECCIONES: SeccionLegal[] = [
               del comercio junto con la fecha de vencimiento.
             </>,
             <>
-              <b>Cambios de precio o de condiciones.</b> Se avisan por WhatsApp o email con al menos 30 días de
-              anticipación y nunca se aplican a un período ya pagado. Si no estás de acuerdo, podés dar de baja la
-              suscripción sin costo antes de que el cambio empiece a regir.
+              <b>Cambios de precio o de condiciones.</b> Se avisan por nuestros canales oficiales (Instagram @{CONTACTO.instagramSoporte} o correo electrónico) con al menos 30 días de anticipación y nunca se aplican a un período ya pagado. Si no estás de acuerdo, podés dar de baja la suscripción sin costo antes de que el cambio empiece a regir.
             </>,
             <>
               <b>Falta de pago.</b> Si una suscripción vence sin pago, te avisamos y, si no se regulariza, la ficha deja de
-              mostrarse en el mapa hasta que se pague. No se borran tus datos por eso.
+              mostrarse en el mapa hasta que se pague. No se borran tus datos por eso (a menos que lo pidas).
             </>,
             <>
               <b>Baja.</b> Podés darla de baja cuando quieras, sin costo, sin preaviso y sin explicar por qué, desde el{' '}
@@ -135,17 +130,17 @@ const SECCIONES: SeccionLegal[] = [
               cobra nada más.
             </>,
             <>
-              <b>Arrepentimiento.</b> Si contrataste a distancia (por WhatsApp, por teléfono o por internet), tenés 10
+              <b>Arrepentimiento.</b> Si contrataste a distancia (por internet, correo o redes sociales), tenés 10
               días corridos para arrepentirte sin costo ni explicación, cuando corresponda según el art. 34 de la Ley
               24.240 y el art. 1110 del Código Civil y Comercial. Podés hacerlo desde el{' '}
-              <Link to="/baja" className={enlace}>Botón de arrepentimiento</Link>.
+              <Link to="/baja?tipo=arrepentimiento" className={enlace}>Botón de arrepentimiento</Link>.
             </>,
             <>
               <b>Si NOGOYORK deja de prestar el servicio</b> sin que haya un incumplimiento tuyo, te avisamos con al menos 30
               días de anticipación y te devolvemos la parte proporcional del período pagado que no se use.
             </>,
             <>
-              <b>Comprobantes.</b> Cada pago se registra y podés pedir el comprobante o la factura por los medios de
+              <b>Comprobantes.</b> Cada pago se registra y podés pedir el comprobante o la factura por nuestros medios de
               contacto.
             </>,
           ]}
@@ -211,16 +206,8 @@ const SECCIONES: SeccionLegal[] = [
     contenido: (
       <>
         <P>
-          Para cualquier consulta o reclamo escribinos a {textoContacto()} ({CONTACTO.horarioAtencion}). Te respondemos con
-          un número de reclamo.
-        </P>
-        <P>
-          También podés reclamar ante la oficina de Defensa del Consumidor de tu municipio o de la provincia de Entre
-          Ríos, o en la Ventanilla Única Federal de Defensa del Consumidor del gobierno nacional.
-        </P>
-        <P>
-          Estos términos se rigen por las leyes de la República Argentina. Si sos consumidor, es competente el tribunal de
-          tu domicilio.
+          Para cualquier consulta o reclamo escribinos a través de {textoContacto()} ({CONTACTO.horarioAtencion}), o usando
+          los botones de contacto al pie de esta página. Te respondemos con un número de reclamo.
         </P>
       </>
     ),

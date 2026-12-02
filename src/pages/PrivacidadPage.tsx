@@ -2,9 +2,8 @@ import React from 'react';
 import { LegalLayout, Lista, P, type SeccionLegal } from '@/components/LegalLayout';
 import { CONTACTO, nombreResponsable, textoContacto } from '@/lib/contacto';
 
-// Revisado el 20/10/2026: Ley 25.326 y su decreto 1558/2001 siguen vigentes
-// (los proyectos de reforma 1751-D-2026 y 3397-D-2026 están en trámite en
-// Diputados, no son ley). Leyenda obligatoria: Res. AAIP 14/2018.
+// Revisado contra: Ley 25.326 y su decreto 1558/2001.
+// Leyenda obligatoria: Res. AAIP 14/2018.
 
 const contacto = textoContacto;
 
@@ -16,9 +15,9 @@ const SECCIONES: SeccionLegal[] = [
       <P>
         Responsables de la base de datos: {nombreResponsable()}
         {CONTACTO.cuit && ` (CUIT ${CONTACTO.cuit})`}
-        {CONTACTO.domicilio && `, con domicilio en ${CONTACTO.domicilio}`}, {CONTACTO.ciudad}. Podés contactarnos por {contacto()}.
-        Tratamos los datos según la Ley 25.326 de Protección de los Datos Personales, su decreto reglamentario 1558/2001
-        y el Convenio 108+ (Ley 27.699).
+        {CONTACTO.domicilio && `, con domicilio en ${CONTACTO.domicilio}`}, {CONTACTO.ciudad}. Podés contactarnos por{' '}
+        {contacto()} (o tocando los botones al pie de esta página). Tratamos los datos según la Ley 25.326 de Protección
+        de los Datos Personales, su decreto reglamentario 1558/2001 y el Convenio 108+ (Ley 27.699).
       </P>
     ),
   },
@@ -39,7 +38,7 @@ const SECCIONES: SeccionLegal[] = [
         <P><b>Si tenés un comercio con cuenta:</b></P>
         <Lista
           items={[
-            'datos del comercio y de contacto (nombre, dirección, WhatsApp, email comercial, horarios, fotos, ofertas), que en su mayoría se publican en el mapa. El email y los datos de la cuenta no se publican;',
+            'datos del comercio y de contacto (nombre, dirección, teléfono o WhatsApp comercial, email comercial, horarios, fotos, ofertas), que en su mayoría se publican en el mapa. El email y los datos de acceso de la cuenta no se publican;',
             'email y contraseña para entrar al panel (la contraseña se guarda cifrada por nuestro proveedor de autenticación; nadie de NOGOYORK puede verla);',
             'datos de la suscripción y de los pagos registrados, para administrar el servicio;',
             'las estadísticas de tu ficha.',
@@ -47,7 +46,7 @@ const SECCIONES: SeccionLegal[] = [
         />
         <P>
           <b>Si pedís recuperar tu contraseña:</b> el email que ingreses, para que un administrador gestione el pedido. Para
-          cambiarla te mandamos un enlace temporal que vence a los 15 minutos.
+          cambiarla te mandamos un enlace temporal encriptado, de único uso que vence a los 15 minutos.
         </P>
       </>
     ),
@@ -60,18 +59,18 @@ const SECCIONES: SeccionLegal[] = [
         <P>No vendemos ni cedemos tus datos. Para funcionar usamos estos proveedores, que los procesan por nuestra cuenta:</P>
         <Lista
           items={[
-            'Supabase: base de datos y cuentas de usuario;',
-            'el servicio de hosting del sitio (Vercel o Cloudflare);',
-            'OpenStreetMap: el mapa y la búsqueda de direcciones (recibe tu dirección IP al cargar el mapa);',
-            'Google Fonts: la tipografía (recibe tu dirección IP);',
-            'MET Norway: el clima (lo consulta nuestro servidor, sin datos tuyos).',
+            'Supabase: base de datos y cuentas de user, con base de datos cifrada y agente automatizado 24 hs;',
+            'el servicio de hosting del sitio (Vercel o Cloudflare con sus políticas de privacidad);',
+            'OpenStreetMap: el mapa y la búsqueda de direcciones (recibe tu cifrado anónimo al cargar el mapa);',
+            'Google Fonts: la tipografía);',
+            'MET Norway: el clima (lo consulta nuestro servidor mediante una API automática, sin datos tuyos).',
           ]}
         />
         <P>
           Algunos de estos proveedores tienen servidores fuera de Argentina, por lo que los datos pueden alojarse en otros
           países. Lo hacemos con las garantías del art. 12 de la Ley 25.326: los proveedores se comprometen por contrato a
-          proteger los datos con un nivel adecuado. Si tocás "WhatsApp" o "Cómo llegar", salís a WhatsApp o Google Maps y
-          se aplican sus propias políticas.
+          proteger los datos con un nivel adecuado. Si tocás los canales de contacto de un comercio o "Cómo llegar", salís
+          a plataformas externas (como WhatsApp, Instagram o Google Maps) y se aplican sus propias políticas.
         </P>
       </>
     ),
@@ -82,7 +81,7 @@ const SECCIONES: SeccionLegal[] = [
     contenido: (
       <Lista
         items={[
-          'A los comercios: avisos de vencimiento, pagos y cambios del servicio por WhatsApp o email. Son parte del servicio contratado.',
+          `A los comercios: avisos de vencimiento, pagos y cambios del servicio por correo electrónico o mensaje directo en Instagram (@${CONTACTO.instagramSoporte}). Son parte del servicio contratado.`,
           'Nunca te mandamos publicidad de terceros. Si algún día mandamos novedades de NOGOYORK, cada mensaje va a decir cómo dejar de recibirlas.',
         ]}
       />
@@ -96,8 +95,8 @@ const SECCIONES: SeccionLegal[] = [
         items={[
           'Estadísticas: mientras el comercio esté en NOGOYORK (se usan en forma agregada).',
           'Reseñas y reportes: hasta que se borren por pedido tuyo, del comercio o por moderación.',
-          'Datos de comercios y pagos: mientras la cuenta esté activa y luego el tiempo que exijan las normas contables e impositivas.',
-          'Pedidos de recuperación de contraseña: hasta que se resuelven y por un tiempo razonable de control.',
+          'Datos de comercios y pagos: mientras la cuenta esté activa.',
+          'Pedidos de recuperación de contraseña: hasta que se resuelven o vence el plazo de 15 minutos.',
         ]}
       />
     ),
@@ -109,19 +108,11 @@ const SECCIONES: SeccionLegal[] = [
       <>
         <P>
           Podés pedir <b>acceso</b> a tus datos, su <b>rectificación</b>, <b>actualización</b> o <b>supresión</b>, y retirar tu
-          consentimiento, escribiendo a {contacto()}. Respondemos los pedidos de acceso dentro de los 10 días corridos y los de
-          rectificación o supresión dentro de los 5 días hábiles, como indica la ley (arts. 14 y 16 de la Ley 25.326). Para
-          proteger tus datos podemos pedirte que acredites que sos el titular. Si no te respondemos o no estás conforme,
-          podés reclamar ante la Agencia de Acceso a la Información Pública (AAIP).
+          consentimiento, escribiendo a {contacto()} (o tocando el botón <b>MAIL</b> al pie de esta página). Respondemos los
+          pedidos de acceso dentro de los 10 días corridos y los de rectificación o supresión dentro de los 5 días
+          hábiles, como indica la ley (arts. 14 y 16 de la Ley 25.326). Para proteger tus datos podemos pedirte que
+          acredites que sos el titular.
         </P>
-        <p className="text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl p-3">
-          El titular de los datos personales tiene la facultad de ejercer el derecho de acceso a los mismos en forma
-          gratuita a intervalos no inferiores a seis meses, salvo que se acredite un interés legítimo al efecto conforme lo
-          establecido en el artículo 14, inciso 3 de la Ley Nº 25.326. La AGENCIA DE ACCESO A LA INFORMACIÓN PÚBLICA, en su
-          carácter de Órgano de Control de la Ley Nº 25.326, tiene la atribución de atender las denuncias y reclamos que
-          interpongan quienes resulten afectados en sus derechos por incumplimiento de las normas vigentes en materia de
-          protección de datos personales.
-        </p>
       </>
     ),
   },
@@ -148,7 +139,7 @@ const SECCIONES: SeccionLegal[] = [
   {
     id: 'cambios',
     titulo: 'Cambios en esta política',
-    contenido: <P>Si cambiamos esta política, actualizamos la fecha de arriba y, si el cambio es importante, lo avisamos en el sitio.</P>,
+    contenido: <P>Si cambiamos esta política, actualizamos la fecha de arriba y, si el cambio es importante, lo avisamos en el sitio o te mandamos un mensaje privado para que estés informado en caso de ser comercio o miembro de NOGOYORK.</P>,
   },
 ];
 

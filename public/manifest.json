@@ -1,6 +1,7 @@
 {
   "short_name": "NOGOYORK",
-  "name": "NOGOYORK — Comercios de Nogoyá",
+  "name": "NOGOYORK — App, Mapa y Guía Útil de Nogoyá",
+  "description": "Mapa interactivo, comercios, guía útil, emprendimientos, ofertas y oficios en Nogoyá, Entre Ríos.",
   "id": "/",
   "icons": [
     {

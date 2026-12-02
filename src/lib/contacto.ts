@@ -1,36 +1,27 @@
 // src/lib/contacto.ts
-//
-// Datos de contacto y de quién responde por NOGOYORK. Se muestran en el pie de
-// página, en Términos y en Privacidad. COMPLETAR antes de publicar:
-//  - emailSoporte: el mail de soporte cuando esté creado (si queda vacío se
-//    muestra solo el WhatsApp).
-//  - responsables / cuit / domicilio: quién responde legalmente por el sitio
-//    y por la base de datos (Ley 25.326). Si quedan vacíos, el texto dice
-//    "los administradores de NOGOYORK". La normativa de comercio electrónico
-//    (Res. 270/2020) pide mostrar nombre, CUIT, domicilio y email del
-//    proveedor: completarlos cuanto antes.
-//  - horarioAtencion: si la atención es solo por WhatsApp o email, tiene que
-//    ser de al menos 8 horas los días hábiles (Disposición 954/2025).
 
 export const CONTACTO = {
-  emailSoporte: '',
-  whatsappSoporte: '5493435451818', // el mismo que ya usa el panel del comercio
+  emailSoporte: 'juanagustinbarret@gmail.com',
+  instagramSoporte: 'nogoyorkapp',
+  instagramUrl: 'https://instagram.com/nogoyorkapp',
+  whatsappSoporte: '',
   responsables: '',
   cuit: '',
   domicilio: '',
-  horarioAtencion: 'de lunes a viernes de 9 a 17 h',
+  horarioAtencion: 'de lunes a viernes de 9 a 20 h',
   ciudad: 'Nogoyá, Entre Ríos, Argentina',
   sitio: 'https://nogoyork.com',
 };
 
-export const ACTUALIZACION_LEGALES = '20/10/2026';
+export const ACTUALIZACION_LEGALES = '02/12/2026';
 
-/** Cómo contactarnos, en una frase: email (si hay) y WhatsApp. */
+/** Cómo contactarnos en texto corrido sin exponer correo ni teléfono. */
 export const textoContacto = () =>
-  CONTACTO.emailSoporte ? `${CONTACTO.emailSoporte} o por WhatsApp al ${whatsappLegible()}` : `WhatsApp al ${whatsappLegible()}`;
+  `nuestro correo de soporte o por Instagram en @${CONTACTO.instagramSoporte}`;
 
-/** "+54 9 343 545-1818" para mostrar el WhatsApp de soporte. */
+/** Formatea un número de WhatsApp si se pasa explícitamente. */
 export function whatsappLegible(numero: string = CONTACTO.whatsappSoporte): string {
+  if (!numero) return '';
   const m = /^549(\d{3})(\d{3})(\d{4})$/.exec(numero);
   return m ? `+54 9 ${m[1]} ${m[2]}-${m[3]}` : numero;
 }
