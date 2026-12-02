@@ -9,6 +9,7 @@ export default async function handler(req, res) {
 
   const paginasEstaticas = [
     { loc: `${baseUrl}/`, changefreq: 'daily', priority: '1.0' },
+    { loc: `${baseUrl}/guia-util-nogoya`, changefreq: 'daily', priority: '0.9' },
     { loc: `${baseUrl}/promociones`, changefreq: 'daily', priority: '0.9' },
     { loc: `${baseUrl}/emprendimientos`, changefreq: 'daily', priority: '0.9' },
     { loc: `${baseUrl}/oficios`, changefreq: 'daily', priority: '0.9' },

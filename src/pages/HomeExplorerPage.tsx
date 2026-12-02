@@ -1197,16 +1197,13 @@ export const HomeExplorerPage: React.FC = () => {
             <span>Sumar mi Comercio</span>
           </a>
 
-          <button
-            onClick={() => {
-              setGuiaUtilSeleccionada(null);
-              setModalGuiaUtilOpen(true);
-            }}
+          <Link
+            to="/guia-util-nogoya"
             className="px-3 py-2.5 bg-sky-600 hover:bg-sky-700 text-white rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition active:scale-95 border border-sky-400/30 text-center leading-tight min-h-[44px]"
           >
             <Info className="w-4 h-4 shrink-0" />
             <span>Guía Útil</span>
-          </button>
+          </Link>
 
           <button
             onClick={solicitarUbicacion}
@@ -1528,16 +1525,12 @@ export const HomeExplorerPage: React.FC = () => {
                     Filtrar por servicio u opción
                   </span>
                   <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setGuiaUtilSeleccionada(null);
-                        setModalGuiaUtilOpen(true);
-                      }}
+                    <Link
+                      to="/guia-util-nogoya"
                       className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline inline-flex items-center gap-1"
                     >
                       Ver listado Guía Útil →
-                    </button>
+                    </Link>
                     {cantidadServiciosActivos > 0 && (
                       <button
                         type="button"
@@ -2036,16 +2029,12 @@ export const HomeExplorerPage: React.FC = () => {
                   : 'No se encontraron resultados con esos filtros'}
               </p>
               {(soloGuiaUtil || filtroGuiaRapido !== 'todos') && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setGuiaUtilSeleccionada(null);
-                    setModalGuiaUtilOpen(true);
-                  }}
+                <Link
+                  to="/guia-util-nogoya"
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold transition"
                 >
                   <Info className="w-3.5 h-3.5" /> Abrir listado completo de Guía Útil
-                </button>
+                </Link>
               )}
             </div>
           ) : (
@@ -2183,16 +2172,12 @@ export const HomeExplorerPage: React.FC = () => {
                             <Phone className="w-3 h-3" /> {guia.telefono}
                           </a>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setGuiaUtilSeleccionada(guia);
-                            setModalGuiaUtilOpen(true);
-                          }}
+                        <Link
+                          to={`/guia/${encodeURIComponent(guia.id)}`}
                           className="text-sky-600 dark:text-sky-400 font-bold hover:underline"
                         >
                           Ver Ficha →
-                        </button>
+                        </Link>
                       </div>
                     </div>
                   </div>
@@ -2315,6 +2300,12 @@ export const HomeExplorerPage: React.FC = () => {
         </p>
         <nav aria-label="Secciones de Nogoyá" className="flex flex-wrap gap-2 pt-1">
           <Link
+            to="/guia-util-nogoya"
+            className="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 transition"
+          >
+            Guía Útil Nogoyá
+          </Link>
+          <Link
             to="/promociones"
             className="px-3 py-1.5 rounded-xl bg-gray-100 dark:bg-gray-700 hover:bg-brand-50 dark:hover:bg-gray-600 font-bold text-gray-800 dark:text-gray-200 transition"
           >
@@ -2344,16 +2335,6 @@ export const HomeExplorerPage: React.FC = () => {
           >
             Urgencias y teléfonos útiles
           </Link>
-          <button
-            type="button"
-            onClick={() => {
-              setGuiaUtilSeleccionada(null);
-              setModalGuiaUtilOpen(true);
-            }}
-            className="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 font-bold hover:bg-sky-100 transition"
-          >
-            Guía Útil Nogoyá
-          </button>
         </nav>
       </section>
     </div>

@@ -19,7 +19,8 @@ import {
   Shield,
   AlertTriangle,
   Search,
-  Rocket
+  Rocket,
+  ShieldAlert,
 } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
@@ -35,6 +36,7 @@ export const Navbar: React.FC = () => {
   const location = useLocation();
   const isAdminArea = location.pathname.startsWith('/admin');
   const isEmprendimientosPage = location.pathname === '/emprendimientos';
+  const isGuiaUtilPage = location.pathname === '/guia-util-nogoya';
 
   useEffect(() => {
     const actualizarFavoritos = () => {
@@ -123,6 +125,17 @@ export const Navbar: React.FC = () => {
           <div className="hidden lg:flex items-center gap-1.5">
             <button onClick={() => handleNavigation('/')} className="text-xs font-semibold text-gray-700 dark:text-gray-200 hover:text-emerald-600 flex items-center gap-1 px-2 py-1 cursor-pointer">
               <Home className="w-3.5 h-3.5" /> Mapa
+            </button>
+            <button
+              onClick={() => handleNavigation('/guia-util-nogoya')}
+              aria-current={isGuiaUtilPage ? 'page' : undefined}
+              className={`text-xs font-semibold flex items-center gap-1 px-2.5 py-1 rounded-lg transition cursor-pointer ${
+                isGuiaUtilPage
+                  ? 'bg-sky-600 text-white shadow-sm'
+                  : 'text-sky-600 dark:text-sky-400 hover:text-sky-700 bg-sky-50 dark:bg-sky-950/30'
+              }`}
+            >
+              <ShieldAlert className="w-3.5 h-3.5" /> Guía Útil
             </button>
             <button
               onClick={() => handleNavigation('/emprendimientos')}
@@ -227,6 +240,16 @@ export const Navbar: React.FC = () => {
           <div className="lg:hidden bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 px-4 pt-2 pb-6 space-y-3">
             <button onClick={() => handleNavigation('/')} className="w-full text-left flex items-center gap-2 py-2 px-2 text-sm font-medium text-gray-800 dark:text-gray-200">
               <Home className="w-4 h-4 text-emerald-600" /> Mapa Público
+            </button>
+            <button
+              onClick={() => handleNavigation('/guia-util-nogoya')}
+              className={`w-full text-left flex items-center gap-2 py-2 px-2 rounded-lg text-sm font-semibold ${
+                isGuiaUtilPage
+                  ? 'bg-sky-600 text-white'
+                  : 'text-sky-600 dark:text-sky-400'
+              }`}
+            >
+              <ShieldAlert className="w-4 h-4" /> Guía Útil Nogoyá
             </button>
             <button
               onClick={() => handleNavigation('/emprendimientos')}

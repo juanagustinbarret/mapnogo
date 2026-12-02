@@ -13,6 +13,7 @@ import { diferida } from '@/components/CargaDiferida';
 import { ScrollToTopButton } from '@/components/ScrollToTopButton';
 import { OfflineIndicator } from '@/components/OfflineIndicator';
 
+const GuiaUtilPage = diferida(() => import('@/pages/GuiaUtilPage'), 'GuiaUtilPage');
 const PanelComercio = diferida(() => import('@/pages/PanelComercio'), 'PanelComercio');
 const AdminDashboardPage = diferida(() => import('@/pages/AdminDashboardPage'), 'AdminDashboardPage');
 const AdminNewCommercePage = diferida(() => import('@/pages/AdminNewCommercePage'), 'AdminNewCommercePage');
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
               <Routes>
                 {/* Rutas Públicas */}
                 <Route path="/" element={<RutaRaiz />} />
+                <Route path="/guia-util-nogoya" element={<GuiaUtilPage />} />
                 <Route path="/guia/:id" element={<GuiaUtilDetailPage />} />
                 <Route path="/comercio/:slug" element={<CommerceDetailPage />} />
                 <Route path="/n/:slug/resenas" element={<QrResenasRedireccion />} />
