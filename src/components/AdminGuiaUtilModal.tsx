@@ -789,7 +789,7 @@ export const AdminGuiaUtilModal: React.FC<AdminGuiaUtilModalProps> = ({
                       <input
                         ref={fileInputRef}
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         multiple
                         onChange={handleSubirFotos}
                         className="hidden"
