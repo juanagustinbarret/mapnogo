@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, ExternalLink, Flag, ShieldAlert, X } from 'lucide-react';
 import { AdminNav } from '@/components/AdminNav';
+import { AdminModerarResenasPendientes } from '@/components/AdminModerarResenasPendientes';
 import { ModeracionResenasAdmin } from '@/components/ModeracionResenasAdmin';
 import { supabase } from '@/lib/supabase';
 import { COLUMNAS_FOTO, MOTIVOS_REPORTE, esTablaFaltante, resolverReporte, revisarFoto, type FotoComercio } from '@/lib/fotosComercio';
@@ -171,6 +172,8 @@ export const AdminModeracionPage: React.FC = () => {
           })}
         </ul>
       </section>
+
+      <AdminModerarResenasPendientes />
 
       <ModeracionResenasAdmin />
     </div>

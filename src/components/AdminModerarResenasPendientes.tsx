@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { Check, X, Star, MessageSquare, RefreshCw } from 'lucide-react';
+import { Check, X, Star, MessageSquare, RefreshCw, AlertCircle } from 'lucide-react';
 
 interface ResenaPendiente {
   id: string;
   comercio_id: string;
-  autor_nombre?: string;
+  nombre_usuario?: string;
   estrellas: number;
   comentario?: string;
   created_at: string;
@@ -15,18 +15,23 @@ interface ResenaPendiente {
 export const AdminModerarResenasPendientes: React.FC = () => {
   const [pendientes, setPendientes] = useState<ResenaPendiente[]>([]);
   const [cargando, setCargando] = useState(true);
+  const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
 
   const cargarPendientes = async () => {
     setCargando(true);
+    setErrorCarga(null);
     const { data, error } = await supabase
       .from('resenas')
-      .select('id, comercio_id, autor_nombre, estrellas, comentario, created_at, comercios(nombre, slug)')
+      .select('id, comercio_id, nombre_usuario, estrellas, comentario, created_at, comercios(nombre, slug)')
       .eq('estado', 'pendiente')
       .order('created_at', { ascending: true });
 
-    if (!error && data) {
-      setPendientes(data as unknown as ResenaPendiente[]);
+    if (error) {
+      setErrorCarga(error.message);
+      setPendientes([]);
+    } else {
+      setPendientes((data ?? []) as unknown as ResenaPendiente[]);
     }
     setCargando(false);
   };
@@ -37,33 +42,35 @@ export const AdminModerarResenasPendientes: React.FC = () => {
 
   const handleAprobar = async (id: string) => {
     setProcesandoId(id);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('resenas')
       .update({ estado: 'aprobado' })
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
 
     setProcesandoId(null);
-    if (error) {
-      alert('Error al aprobar la reseña: ' + error.message);
-    } else {
-      setPendientes((prev) => prev.filter((r) => r.id !== id));
+    if (error || !data?.length) {
+      alert('No se pudo aprobar la reseña (¿permisos en la base?). ' + (error?.message || ''));
+      return;
     }
+    setPendientes((prev) => prev.filter((r) => r.id !== id));
   };
 
   const handleRechazar = async (id: string) => {
     if (!confirm('¿Rechazar y eliminar esta reseña pendiente?')) return;
     setProcesandoId(id);
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('resenas')
       .delete()
-      .eq('id', id);
+      .eq('id', id)
+      .select('id');
 
     setProcesandoId(null);
-    if (error) {
-      alert('Error al rechazar la reseña: ' + error.message);
-    } else {
-      setPendientes((prev) => prev.filter((r) => r.id !== id));
+    if (error || !data?.length) {
+      alert('No se pudo rechazar la reseña (¿permisos en la base?). ' + (error?.message || ''));
+      return;
     }
+    setPendientes((prev) => prev.filter((r) => r.id !== id));
   };
 
   return (
@@ -86,6 +93,11 @@ export const AdminModerarResenasPendientes: React.FC = () => {
 
       {cargando ? (
         <p className="text-xs text-gray-500">Cargando reseñas pendientes...</p>
+      ) : errorCarga ? (
+        <div className="p-3 rounded-xl bg-red-50 text-red-700 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>Error al cargar reseñas pendientes: {errorCarga}</span>
+        </div>
       ) : pendientes.length === 0 ? (
         <p className="text-xs text-gray-500 py-4 text-center">
           No hay reseñas pendientes de revisión.
@@ -104,7 +116,7 @@ export const AdminModerarResenasPendientes: React.FC = () => {
                   </span>
                   <span className="text-gray-400">·</span>
                   <span className="font-semibold text-gray-700 dark:text-gray-300">
-                    {r.autor_nombre || 'Vecino'}
+                    {r.nombre_usuario || 'Vecino'}
                   </span>
                   <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
                     {r.estrellas} <Star className="w-3.5 h-3.5 fill-amber-500 text-amber-500" />
