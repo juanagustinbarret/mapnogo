@@ -2,16 +2,16 @@
 <html lang="es-AR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <!-- Favicons: alta resolución primero para Google Search -->
     <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     
     <!-- PWA & Mobile Settings (Android & iOS) -->
     <link rel="manifest" href="/manifest.json" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="theme-color" content="#16a34a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -47,7 +47,20 @@
         "@context": "https://schema.org",
         "@graph": [
           {
+            "@type": "Organization",
+            "@id": "https://nogoyork.com/#organization",
+            "name": "NOGOYORK",
+            "url": "https://nogoyork.com/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://nogoyork.com/pwa-192x192.png",
+              "width": 192,
+              "height": 192
+            }
+          },
+          {
             "@type": "WebSite",
+            "@id": "https://nogoyork.com/#website",
             "name": "NOGOYORK",
             "alternateName": [
               "NOGOYORK App",
@@ -60,6 +73,9 @@
               "NOGOMAP"
             ],
             "url": "https://nogoyork.com/",
+            "publisher": {
+              "@id": "https://nogoyork.com/#organization"
+            },
             "inLanguage": "es-AR",
             "description": "App, mapa interactivo y guía útil de Nogoyá, Entre Ríos: comercios, emprendimientos, ofertas, oficios, empleos, urgencias y servicios locales.",
             "areaServed": {
@@ -89,10 +105,18 @@
       }
     </script>
 
-    <!-- Fuentes -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Fuentes (carga sin bloqueo de render) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    </noscript>
   </head>
   <body class="bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100 font-sans antialiased">
     <div id="root"></div>
